@@ -1,0 +1,40 @@
+export function getFlagUrl(team: string): string {
+  const codes: Record<string, string> = {
+    'Argentina': 'ar',
+    'Australia': 'au',
+    'Belgium': 'be',
+    'Brazil': 'br',
+    'Cameroon': 'cm',
+    'Canada': 'ca',
+    'Cape Verde': 'cv',
+    'Croatia': 'hr',
+    'Ecuador': 'ec',
+    'Egypt': 'eg',
+    'England': 'gb-eng',
+    'France': 'fr',
+    'Germany': 'de',
+    'Ghana': 'gh',
+    'Iran': 'ir',
+    'Japan': 'jp',
+    'Jordan': 'jo',
+    'Mexico': 'mx',
+    'Morocco': 'ma',
+    'Netherlands': 'nl',
+    'New Zealand': 'nz',
+    'Nigeria': 'ng',
+    'Portugal': 'pt',
+    'Saudi Arabia': 'sa',
+    'Senegal': 'sn',
+    'Serbia': 'rs',
+    'South Korea': 'kr',
+    'Spain': 'es',
+    'Switzerland': 'ch',
+    'USA': 'us',
+    'United States': 'us',
+    'Uruguay': 'uy',
+    'Wales': 'gb-wls',
+  }
+  const code = codes[team]
+  if (!code) return ''
+  return `https://flagcdn.com/w40/${code}.png`
+}
