@@ -2,6 +2,8 @@ import { supabase } from './lib/supabase'
 import MatchCard from './components/MatchCard'
 import { Match } from './lib/supabase'
 import Link from 'next/link'
+import Hero from "./components/Hero";
+import StatsBar from "./components/StatsBar";
 
 export const revalidate = 0
 
@@ -19,6 +21,7 @@ export default async function Home() {
   const liveMatches = matches.filter(m => m.status === 'inprogress')
   const upcomingMatches = matches.filter(m => m.status === 'prematch')
   const finishedMatches = matches.filter(m => m.status === 'finished')
+  const featuredMatch = upcomingMatches[0] || liveMatches[0]
 
   return (
     <main className="min-h-screen text-white" style={{ background: '#0a0f1e' }}>
@@ -50,8 +53,15 @@ export default async function Home() {
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto px-4 py-8 flex flex-col gap-10">
+      <div className="max-w-6xl mx-auto px-6 py-10 flex flex-col gap-10">
 
+  <Hero match={featuredMatch} />
+<StatsBar
+  total={matches.length}
+  live={liveMatches.length}
+  upcoming={upcomingMatches.length}
+  finished={finishedMatches.length}
+/>
         {/* Live */}
         {liveMatches.length > 0 && (
           <section>
