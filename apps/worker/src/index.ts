@@ -13,13 +13,11 @@ const GROQ_API_KEY = process.env.GROQ_API_KEY!;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// ─── Auto-refresh JWT ─────────────────────────────────────────────────────────
 async function getJWT(): Promise<string> {
   const { data } = await axios.post(`${TXLINE_BASE_URL}/auth/guest/start`);
   return data.token;
 }
 
-// ─── Groq AI Commentary ───────────────────────────────────────────────────────
 async function getCommentary(event: {
   homeTeam: string;
   awayTeam: string;
@@ -66,7 +64,6 @@ Give a sharp 2-sentence pundit take on what just happened and what it means for 
   }
 }
 
-// ─── Process Score Event ──────────────────────────────────────────────────────
 async function processScoreEvent(raw: any) {
   try {
     const fixtureId = raw.fixtureId ?? raw.fixture_id;
@@ -98,9 +95,16 @@ async function processScoreEvent(raw: any) {
     const prevAwayScore = match?.away_score ?? 0;
 
     const scoreChanged = homeScore !== prevHomeScore || awayScore !== prevAwayScore;
-    if (!scoreChanged && eventType === "state_change") return;
 
-    console.log(`⚽ [${fixtureId}] ${homeTeam} ${homeScore}-${awayScore} ${awayTeam} (${minute}')`);
+    // Detect game state events
+    if (eventType === "state_change") {
+      if (gameState === "H") eventType = "halftime";
+      else if (gameState === "F") eventType = "fulltime";
+      else if (gameState === "1H" && minute === 0 && prevHomeScore === 0 && prevAwayScore === 0) eventType = "kickoff";
+      else if (!scoreChanged) return; // skip pure state_change with no score change
+    }
+
+    console.log(`⚽ [${fixtureId}] ${homeTeam} ${homeScore}-${awayScore} ${awayTeam} (${minute}') [${eventType}]`);
 
     await supabase.from("matches").upsert({
       fixture_id: fixtureId,
@@ -111,6 +115,18 @@ async function processScoreEvent(raw: any) {
       updated_at: new Date().toISOString(),
     }, { onConflict: "fixture_id" });
 
+    const description = eventType === "goal"
+      ? `GOAL! ${homeTeam} ${homeScore}-${awayScore} ${awayTeam} (${minute}')`
+      : eventType === "card"
+      ? `Card shown at ${minute}' — ${homeTeam} vs ${awayTeam}`
+      : eventType === "kickoff"
+      ? `Match kicks off! ${homeTeam} vs ${awayTeam}`
+      : eventType === "halftime"
+      ? `Half time — ${homeTeam} ${homeScore}-${awayScore} ${awayTeam}`
+      : eventType === "fulltime"
+      ? `Full Time — ${homeTeam} ${homeScore}-${awayScore} ${awayTeam}`
+      : `${eventType} at ${minute}'`
+
     const { data: insertedEvent } = await supabase.from("match_events").insert({
       fixture_id: fixtureId,
       event_type: eventType,
@@ -119,7 +135,7 @@ async function processScoreEvent(raw: any) {
       home_score: homeScore,
       away_score: awayScore,
       minute,
-      description: `${eventType} at ${minute}'`,
+      description,
       raw_payload: raw,
     }).select().single();
 
@@ -146,7 +162,6 @@ async function processScoreEvent(raw: any) {
   }
 }
 
-// ─── Process Odds Event ───────────────────────────────────────────────────────
 async function processOddsEvent(raw: any) {
   try {
     const fixtureId = raw.fixtureId ?? raw.fixture_id;
@@ -199,7 +214,7 @@ async function processOddsEvent(raw: any) {
         odds_home_after: oddsHome,
         odds_draw_after: oddsDraw,
         odds_away_after: oddsAway,
-        description: `Odds shift: ${match.home_team} ${prevHome} → ${oddsHome}`,
+        description: `📊 Odds shift: ${match.home_team} ${prevHome} → ${oddsHome} (${match.minute}')`,
         raw_payload: raw,
       }).select().single();
 
@@ -228,7 +243,6 @@ async function processOddsEvent(raw: any) {
   }
 }
 
-// ─── SSE Stream ───────────────────────────────────────────────────────────────
 async function connectStream(endpoint: string, handler: (data: any) => void) {
   const url = `${TXLINE_BASE_URL}/api/${endpoint}/stream`;
   console.log(`🔌 Connecting to ${url}...`);
@@ -289,73 +303,68 @@ async function connectStream(endpoint: string, handler: (data: any) => void) {
   connect();
 }
 
-// ─── Main ─────────────────────────────────────────────────────────────────────
 async function main() {
   console.log("🚀 TAKTIKA Worker Starting...\n");
 
-  if (!API_TOKEN) {
-    throw new Error("Missing TXLINE_API_TOKEN");
-  }
-  if (!SUPABASE_URL || !SUPABASE_KEY) {
-    throw new Error("Missing Supabase credentials");
-  }
+  if (!API_TOKEN) throw new Error("Missing TXLINE_API_TOKEN");
+  if (!SUPABASE_URL || !SUPABASE_KEY) throw new Error("Missing Supabase credentials");
 
   console.log("✅ All credentials loaded\n");
 
   connectStream("scores", processScoreEvent);
   connectStream("odds", processOddsEvent);
-// Auto-sync scores every 5 minutes
-setInterval(async () => {
-  console.log('🔄 Auto-syncing scores...')
-  const { data: matches } = await supabase
-    .from('matches')
-    .select('fixture_id, home_team, away_team, status')
 
-  if (!matches) return
+  setInterval(async () => {
+    console.log('🔄 Auto-syncing scores...')
+    const { data: matches } = await supabase
+      .from('matches')
+      .select('fixture_id, home_team, away_team, status')
 
-  const jwt = await getJWT()
+    if (!matches) return
 
-  for (const match of matches) {
-    try {
-      const res = await fetch(
-        `${TXLINE_BASE_URL}/api/scores/snapshot/${match.fixture_id}`,
-        {
-          headers: {
-            Authorization: `Bearer ${jwt}`,
-            'X-Api-Token': API_TOKEN,
-            'Content-Type': 'application/json',
+    const jwt = await getJWT()
+
+    for (const match of matches) {
+      try {
+        const res = await fetch(
+          `${TXLINE_BASE_URL}/api/scores/snapshot/${match.fixture_id}`,
+          {
+            headers: {
+              Authorization: `Bearer ${jwt}`,
+              'X-Api-Token': API_TOKEN,
+              'Content-Type': 'application/json',
+            }
           }
-        }
-      )
-      if (!res.ok) continue
+        )
+        if (!res.ok) continue
 
-      const events = await res.json() as any[]
-      if (!Array.isArray(events) || events.length === 0) continue
+        const events = await res.json() as any[]
+        if (!Array.isArray(events) || events.length === 0) continue
 
-      const finalised = events.find((e: any) => e.Action === 'game_finalised')
-      const withScore = events.filter((e: any) => e.Score).pop()
-      const scoreEvent = finalised || withScore
+        const finalised = events.find((e: any) => e.Action === 'game_finalised')
+        const withScore = events.filter((e: any) => e.Score).pop()
+        const scoreEvent = finalised || withScore
 
-      if (!scoreEvent?.Score) continue
+        if (!scoreEvent?.Score) continue
 
-      const homeScore = scoreEvent.Score?.Participant1?.Total?.Goals ?? 0
-      const awayScore = scoreEvent.Score?.Participant2?.Total?.Goals ?? 0
-      const isFinished = !!finalised
-      const status = isFinished ? 'finished' : match.status
+        const homeScore = scoreEvent.Score?.Participant1?.Total?.Goals ?? 0
+        const awayScore = scoreEvent.Score?.Participant2?.Total?.Goals ?? 0
+        const isFinished = !!finalised
+        const status = isFinished ? 'finished' : match.status
 
-      await supabase.from('matches').update({
-        home_score: homeScore,
-        away_score: awayScore,
-        status,
-        updated_at: new Date().toISOString(),
-      }).eq('fixture_id', match.fixture_id)
+        await supabase.from('matches').update({
+          home_score: homeScore,
+          away_score: awayScore,
+          status,
+          updated_at: new Date().toISOString(),
+        }).eq('fixture_id', match.fixture_id)
 
-    } catch (err) {
-      // silent fail
+      } catch (err) {
+        // silent fail
+      }
     }
-  }
-  console.log('✅ Auto-sync done')
-}, 5 * 60 * 1000)
+    console.log('✅ Auto-sync done')
+  }, 5 * 60 * 1000)
 
   console.log("📡 Streams connecting...\n");
 }

@@ -40,7 +40,7 @@ export default function MatchFeed({
 
       {events.length === 0 ? (
         <div className="rounded-2xl py-16 text-center" style={{ border: '1px solid #1a1a1a', background: '#0d0d0d' }}>
-          <div className="text-3xl mb-3">⚡</div>
+          <div className="text-3xl mb-3">🤖</div>
           <p className="text-sm text-zinc-500 font-medium">Waiting for match events</p>
           <p className="text-xs text-zinc-700 mt-1">Events will appear here in real-time</p>
         </div>

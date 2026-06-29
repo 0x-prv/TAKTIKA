@@ -72,7 +72,7 @@ export default function AIAnalysis({
       {/* Header */}
       <div className="px-5 py-3 flex items-center justify-between" style={{ background: 'rgba(245,158,11,0.08)', borderBottom: '1px solid #1f1f1f' }}>
         <span className="text-xs font-bold uppercase tracking-widest" style={{ color: '#F59E0B' }}>
-          ⚡ AI Tactical Analysis
+          🤖 AI Tactical Analysis
         </span>
         <div className="flex items-center gap-2">
           <span className="text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>Confidence:</span>

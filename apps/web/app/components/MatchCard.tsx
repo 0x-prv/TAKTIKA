@@ -30,10 +30,10 @@ export default function MatchCard({ match }: { match: Match }) {
   return (
     <Link href={`/match/${match.fixture_id}`}>
       <div className={clsx(
-        'rounded-2xl px-6 py-5 transition-all cursor-pointer relative overflow-hidden',
+        'rounded-3xl px-7 py-6 transition-all cursor-pointer relative overflow-hidden',
         isLive
-          ? 'border border-amber-500/40 hover:border-amber-500/60'
-          : 'border border-white/5 hover:border-white/10 hover:bg-white/[0.02]'
+          ? 'border border-amber-500/40 hover:border-amber-400/70 hover:-translate-y-1 hover:shadow-[0_0_40px_rgba(245,158,11,0.18)] duration-300'
+          : 'border border-white/10 hover:border-amber-400/40 hover:bg-white/[0.05] hover:-translate-y-1 hover:shadow-[0_0_40px_rgba(245,158,11,0.12)] duration-300'
       )} style={{
         background: isLive
           ? 'linear-gradient(135deg, rgba(245,158,11,0.1) 0%, rgba(10,15,30,0.95) 60%)'
@@ -50,15 +50,15 @@ export default function MatchCard({ match }: { match: Match }) {
           <div className="flex items-center gap-2.5 flex-1 min-w-0">
             {getFlagUrl(match.home_team) && (
               <img src={getFlagUrl(match.home_team)} alt={match.home_team}
-                className="w-7 h-5 object-cover rounded shrink-0" />
+                className="w-9 h-6 object-cover rounded shrink-0" />
             )}
-            <p className={clsx('font-bold text-sm truncate', homeWon ? 'text-white' : isFinished ? 'text-white/50' : 'text-white')}>
+            <p className={clsx('font-extrabold text-base truncate', homeWon ? 'text-white' : isFinished ? 'text-white/50' : 'text-white')}>
               {match.home_team}
             </p>
           </div>
 
           {/* Center */}
-          <div className="text-center shrink-0 min-w-[90px]">
+          <div className="text-center shrink-0 min-w-[110px]">
             {isLive && (
               <div className="flex items-center justify-center gap-1 mb-1">
                 <span className="relative flex h-1.5 w-1.5">
@@ -66,12 +66,12 @@ export default function MatchCard({ match }: { match: Match }) {
                   <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-400"></span>
                 </span>
                 <span className="text-xs font-bold uppercase tracking-widest" style={{ color: '#F59E0B' }}>
-                  {match.minute ? `${match.minute}'` : 'Live'}
+                  {match.minute ? `LIVE • ${match.minute}'` : 'LIVE'}
                 </span>
               </div>
             )}
             {isLive || isFinished ? (
-              <p className="text-2xl font-black tabular-nums" style={{ color: isLive ? '#F59E0B' : 'white' }}>
+              <p className="text-3xl font-black tabular-nums" style={{ color: isLive ? '#F59E0B' : 'white' }}>
                 {match.home_score ?? 0}
                 <span className="mx-1.5 font-light" style={{ color: 'rgba(255,255,255,0.2)' }}>:</span>
                 {match.away_score ?? 0}
@@ -94,7 +94,7 @@ export default function MatchCard({ match }: { match: Match }) {
 
           {/* Away */}
           <div className="flex items-center gap-2.5 flex-1 min-w-0 justify-end">
-            <p className={clsx('font-bold text-sm truncate', awayWon ? 'text-white' : isFinished ? 'text-white/50' : 'text-white')}>
+            <p className={clsx('font-extrabold text-base truncate', awayWon ? 'text-white' : isFinished ? 'text-white/50' : 'text-white')}>
               {match.away_team}
             </p>
             {getFlagUrl(match.away_team) && (
@@ -106,7 +106,7 @@ export default function MatchCard({ match }: { match: Match }) {
 
         {/* Bottom strip */}
         <div className="flex items-center justify-between mt-3 pt-3 relative"
-          style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+          style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
 
           {/* Left info */}
           <div className="flex items-center gap-2">
@@ -123,7 +123,7 @@ export default function MatchCard({ match }: { match: Match }) {
             )}
             {isLive && prediction && (
               <span className="text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>
-                ⚡ {prediction.label}
+                🤖 AI • {prediction.label}
               </span>
             )}
           </div>
@@ -143,6 +143,14 @@ export default function MatchCard({ match }: { match: Match }) {
                 FT
               </span>
             )}
+            <div className="flex items-center gap-2 text-amber-400 group">
+  <span className="text-xs font-semibold uppercase tracking-widest">
+    Open
+  </span>
+  <span className="transition-transform duration-300 group-hover:translate-x-1">
+    →
+  </span>
+</div>
           </div>
         </div>
       </div>

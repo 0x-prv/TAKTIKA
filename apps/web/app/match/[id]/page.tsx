@@ -6,6 +6,9 @@ import PulsePredictions from '../../components/PulsePredictions'
 import PostMatchDebrief from '../../components/PostMatchDebrief'
 import { getFlagUrl } from '../../lib/flags'
 import { notFound } from 'next/navigation'
+import Navbar from '../../components/Navbar'
+import MatchReplay from '../../components/MatchReplay'
+
 
 export const revalidate = 0
 
@@ -136,7 +139,13 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
 
         {/* FINISHED: Debrief → Feed */}
         {match.status === 'finished' && (
-          <>
+          <><MatchReplay
+      events={events}
+      homeTeam={match.home_team}
+      awayTeam={match.away_team}
+      homeScore={match.home_score ?? 0}
+      awayScore={match.away_score ?? 0}
+    />
             <PostMatchDebrief
               homeTeam={match.home_team}
               awayTeam={match.away_team}
