@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Match } from '../lib/supabase'
 import { clsx } from 'clsx'
 import { getFlagUrl } from '../lib/flags'
+import CountdownTimer from './CountdownTimer'
 
 function formatKickoff(startTime: string | null): string {
   if (!startTime) return 'TBD'
@@ -143,7 +144,9 @@ export default function MatchCard({ match }: { match: Match }) {
               </span>
             )}
             {isFinished && <span className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.3)' }}>Full Time</span>}
-            {isPrematch && !prediction && <span className="text-xs" style={{ color: 'rgba(255,255,255,0.2)' }}>Upcoming</span>}
+            {isPrematch && match.start_time && (
+  <CountdownTimer startTime={match.start_time} />
+)}
           </div>
         </div>
       </div>
