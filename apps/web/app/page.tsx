@@ -4,6 +4,8 @@ import { Match } from './lib/supabase'
 import Link from 'next/link'
 import Hero from "./components/Hero";
 import StatsBar from "./components/StatsBar";
+import AIChat from './components/AIChat'
+
 
 export const revalidate = 0
 
@@ -106,6 +108,7 @@ export default async function Home() {
         )}
 
       </div>
+            <AIChat />
     </main>
   )
 }
