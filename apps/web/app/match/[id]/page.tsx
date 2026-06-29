@@ -35,7 +35,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
   const isLive = match.status === 'inprogress'
 
   return (
-    <main className="min-h-screen text-white" style={{ background: '#080808' }}>
+    <main className="min-h-screen text-white" style={{ background: '#0a0f1e' }}>
       {/* Nav */}
       <div style={{ borderBottom: '1px solid #1a1a1a' }} className="px-6 py-4 flex items-center justify-between">
         <a href="/" className="text-zinc-600 text-sm hover:text-white transition flex items-center gap-2">

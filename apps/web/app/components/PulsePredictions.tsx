@@ -151,10 +151,9 @@ export default function PulsePredictions({
   return (
     <div className="rounded-xl mb-6 overflow-hidden" style={{ border: '1px solid #1f1f1f' }}>
       {/* Header */}
-      <div className="px-5 py-3 flex items-center justify-between"
-        style={{ background: 'rgba(255,255,255,0.03)', borderBottom: '1px solid #1f1f1f' }}>
-        <span className="text-xs font-bold uppercase tracking-widest text-white/60">
-          ⚡ Pulse Predictions
+      <div className="px-5 py-3 flex items-center justify-between" style={{ background: 'rgba(245,158,11,0.08)', borderBottom: '1px solid #1f1f1f' }}>
+        <span className="text-xs font-bold uppercase tracking-widest" style={{ color: '#F59E0B' }}>
+          ⚡ Fan Pulse
         </span>
         {counts.total > 0 && (
           <span className="text-xs" style={{ color: 'rgba(255,255,255,0.2)' }}>
@@ -163,16 +162,15 @@ export default function PulsePredictions({
         )}
       </div>
 
-      <div className="px-5 py-4" style={{ background: '#0a0a0a' }}>
+      <div className="px-5 py-4" style={{ background: '#0d0d0d' }}>
         {loading ? (
-          <div className="flex items-center gap-2 py-2">
+          <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded-full border border-amber-500 border-t-transparent animate-spin"></div>
             <p className="text-xs text-zinc-600">Loading...</p>
           </div>
         ) : showNicknameInput ? (
-          /* Nickname input */
           <div>
-            <p className="text-sm text-white/70 mb-3">Pick a nickname to vote:</p>
+            <p className="text-sm mb-3" style={{ color: 'rgba(255,255,255,0.7)' }}>Pick a nickname to vote:</p>
             <input
               type="text"
               value={nicknameInput}
@@ -181,10 +179,7 @@ export default function PulsePredictions({
               placeholder="e.g. FootballFan99"
               maxLength={20}
               className="w-full rounded-lg px-4 py-2.5 text-sm text-white outline-none mb-3"
-              style={{
-                background: '#111',
-                border: '1px solid #2a2a2a',
-              }}
+              style={{ background: '#111', border: '1px solid #2a2a2a' }}
               autoFocus
             />
             <div className="flex gap-2">
@@ -212,9 +207,16 @@ export default function PulsePredictions({
         ) : (
           <>
             <p className="text-xs text-zinc-500 mb-4">
-              {voted
-                ? `You voted · ${nickname && <span style={{ color: '#F59E0B' }}>{nickname}</span>}`
-                : 'Who do you think wins?'}
+              {voted ? (
+                <>
+                  You voted
+                  {nickname ? (
+                    <> · <span style={{ color: '#F59E0B' }}>{nickname}</span></>
+                  ) : null}
+                </>
+              ) : (
+                'Who do you think wins?'
+              )}
             </p>
 
             {nickname && !voted && (
@@ -234,7 +236,7 @@ export default function PulsePredictions({
                     key={key}
                     onClick={() => handleVoteClick(key)}
                     disabled={!!voted || voting}
-                    className="relative rounded-lg overflow-hidden text-left transition-all"
+                    className="group relative rounded-xl overflow-hidden text-left transition-all duration-300"
                     style={{
                       border: isVoted ? '1px solid rgba(245,158,11,0.5)' : '1px solid #1f1f1f',
                       background: '#111',
@@ -243,24 +245,29 @@ export default function PulsePredictions({
                     }}
                   >
                     {voted && (
-                      <div className="absolute inset-y-0 left-0 transition-all duration-700"
+                      <div
+                        className="absolute inset-y-0 left-0 transition-all duration-700"
                         style={{
                           width: `${pct}%`,
                           background: isVoted ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.03)',
                         }}
                       />
                     )}
-                    <div className="relative px-4 py-3 flex items-center justify-between">
+                    <div className="relative px-5 py-4 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         {isVoted && <span style={{ color: '#F59E0B' }}>✓</span>}
-                        <span className="text-sm font-semibold"
-                          style={{ color: isVoted ? '#F59E0B' : 'rgba(255,255,255,0.8)' }}>
+                        <span
+                          className="text-sm font-bold"
+                          style={{ color: isVoted ? '#F59E0B' : 'rgba(255,255,255,0.8)' }}
+                        >
                           {label}
                         </span>
                       </div>
                       {voted && (
-                        <span className="text-sm font-bold"
-                          style={{ color: isVoted ? '#F59E0B' : 'rgba(255,255,255,0.3)' }}>
+                        <span
+                          className="text-lg font-black tabular-nums"
+                          style={{ color: isVoted ? '#F59E0B' : 'rgba(255,255,255,0.3)' }}
+                        >
                           {pct}%
                         </span>
                       )}
