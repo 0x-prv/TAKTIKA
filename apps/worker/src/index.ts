@@ -44,7 +44,7 @@ Give a sharp 2-sentence pundit take on what just happened and what it means for 
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "llama-3.1-8b-instant",
+        model: "openai/gpt-oss-20b",
         messages: [
           {
             role: "system",
@@ -57,6 +57,10 @@ Give a sharp 2-sentence pundit take on what just happened and what it means for 
     });
 
     const data = await response.json() as any;
+    if (!response.ok) {
+      console.error("Groq API error:", JSON.stringify(data));
+      return "";
+    }
     return data.choices?.[0]?.message?.content ?? "";
   } catch (err) {
     console.error("Groq error:", err);
@@ -77,9 +81,24 @@ async function processScoreEvent(raw: any) {
     const clockSeconds = raw.Clock?.Seconds ?? raw.clock?.seconds ?? 0;
     const minute = raw.elapsedTime ?? raw.elapsed_time ?? Math.floor(clockSeconds / 60);
 
+    // Fetch current match state FIRST — kailangan natin ito bago pa man
+    // i-determine ang score, para may fallback tayo kung walang score info
+    // ang papasok na event (e.g. plain clock tick).
+    const { data: match } = await supabase
+      .from("matches")
+      .select("home_team, away_team, home_score, away_score, status")
+      .eq("fixture_id", fixtureId)
+      .single();
+
+    const homeTeam = match?.home_team ?? "Home";
+    const awayTeam = match?.away_team ?? "Away";
+    const prevHomeScore = match?.home_score ?? 0;
+    const prevAwayScore = match?.away_score ?? 0;
+    const prevStatus = match?.status ?? "prematch";
+
     const stats = raw.stats ?? raw.Stats ?? [];
-    let homeScore = 0;
-    let awayScore = 0;
+    let homeScore: number | null = null;
+    let awayScore: number | null = null;
 
     // Try array-style stats first
     if (Array.isArray(stats)) {
@@ -98,6 +117,11 @@ async function processScoreEvent(raw: any) {
       awayScore = scoreObj.Participant2.Total.Goals;
     }
 
+    // Kung walang score info ang event na ito (e.g. plain clock tick),
+    // huwag i-overwrite ng 0 — gamitin yung dating score.
+    if (homeScore === null) homeScore = prevHomeScore;
+    if (awayScore === null) awayScore = prevAwayScore;
+
     const isFinished = statusId === 3 || gameState === "F" || raw.Action === "game_finalised";
     const isLive = !isFinished && (statusId === 2 || clockRunning === true);
 
@@ -107,36 +131,24 @@ async function processScoreEvent(raw: any) {
     else if (raw.eventType === "redCard" || raw.event_type === "red_card" || raw.Action === "red_card") eventType = "card";
     else if (raw.Action === "kickoff") eventType = "kickoff";
 
-    const { data: match } = await supabase
-      .from("matches")
-      .select("home_team, away_team, home_score, away_score, status")
-      .eq("fixture_id", fixtureId)
-      .single();
+    const scoreChanged = homeScore !== prevHomeScore || awayScore !== prevAwayScore;
 
-    const homeTeam = match?.home_team ?? "Home";
-    const awayTeam = match?.away_team ?? "Away";
-    const prevHomeScore = match?.home_score ?? 0;
-    const prevAwayScore = match?.away_score ?? 0;
-    const prevStatus = match?.status ?? "prematch";
-const scoreChanged = homeScore !== prevHomeScore || awayScore !== prevAwayScore;
-
-// Never downgrade from inprogress/finished back to prematch
-let newStatus = isFinished ? "finished" : isLive ? "inprogress" : prevStatus;
-if (prevStatus === "finished") newStatus = "finished";
-else if (prevStatus === "inprogress" && newStatus === "prematch") newStatus = "inprogress";
-
-const statusChanged = newStatus !== prevStatus;
+    // Never downgrade from inprogress/finished back to prematch
+    let newStatus = isFinished ? "finished" : isLive ? "inprogress" : prevStatus;
+    if (prevStatus === "finished") newStatus = "finished";
+    else if (prevStatus === "inprogress" && newStatus === "prematch") newStatus = "inprogress";
 
     // Detect halftime / fulltime as named events
     if (eventType === "state_change") {
-  if (isFinished && prevStatus !== "finished") eventType = "fulltime";
-  else if (gameState === "H" && prevStatus !== "inprogress_halftime") eventType = "halftime";
-  else if (scoreChanged) {
-    eventType = "goal";
-  } else {
-    return;
-  }
-}
+      if (isFinished && prevStatus !== "finished") eventType = "fulltime";
+      else if (gameState === "H" && prevStatus !== "inprogress_halftime") eventType = "halftime";
+      else if (scoreChanged) {
+        eventType = "goal";
+      } else {
+        return;
+      }
+    }
+
     console.log(`⚽ [${fixtureId}] ${homeTeam} ${homeScore}-${awayScore} ${awayTeam} (${minute}') [${eventType}] status=${newStatus}`);
 
     await supabase.from("matches").upsert({
@@ -160,17 +172,29 @@ const statusChanged = newStatus !== prevStatus;
       ? `Full Time — ${homeTeam} ${homeScore}-${awayScore} ${awayTeam}`
       : `${eventType} at ${minute}'`;
 
-    const { data: insertedEvent } = await supabase.from("match_events").insert({
-      fixture_id: fixtureId,
-      event_type: eventType,
-      home_team: homeTeam,
-      away_team: awayTeam,
-      home_score: homeScore,
-      away_score: awayScore,
-      minute,
-      description,
-      raw_payload: raw,
-    }).select().single();
+    const { data: insertedEvent, error: insertError } = await supabase
+      .from("match_events")
+      .insert({
+        fixture_id: fixtureId,
+        event_type: eventType,
+        home_team: homeTeam,
+        away_team: awayTeam,
+        home_score: homeScore,
+        away_score: awayScore,
+        minute,
+        description,
+        raw_payload: raw,
+      })
+      .select()
+      .single();
+
+    // Duplicate? Yan yung unique constraint natin sa DB ang humadlang dito — okay lang, expected.
+    if (insertError) {
+      if (insertError.code !== "23505") {
+        console.error("Insert error:", insertError.message);
+      }
+      return;
+    }
 
     if (insertedEvent && (scoreChanged || eventType !== "state_change")) {
       getCommentary({
@@ -233,23 +257,34 @@ async function processOddsEvent(raw: any) {
     }).eq("fixture_id", fixtureId);
 
     if (shift >= 0.2) {
-      const { data: insertedEvent } = await supabase.from("match_events").insert({
-        fixture_id: fixtureId,
-        event_type: "odds_shift",
-        home_team: match.home_team,
-        away_team: match.away_team,
-        home_score: match.home_score,
-        away_score: match.away_score,
-        minute: match.minute,
-        odds_home_before: prevHome,
-        odds_draw_before: match.current_odds_draw,
-        odds_away_before: match.current_odds_away,
-        odds_home_after: oddsHome,
-        odds_draw_after: oddsDraw,
-        odds_away_after: oddsAway,
-        description: `📊 Odds shift: ${match.home_team} ${prevHome} → ${oddsHome} (${match.minute}')`,
-        raw_payload: raw,
-      }).select().single();
+      const { data: insertedEvent, error: insertError } = await supabase
+        .from("match_events")
+        .insert({
+          fixture_id: fixtureId,
+          event_type: "odds_shift",
+          home_team: match.home_team,
+          away_team: match.away_team,
+          home_score: match.home_score,
+          away_score: match.away_score,
+          minute: match.minute,
+          odds_home_before: prevHome,
+          odds_draw_before: match.current_odds_draw,
+          odds_away_before: match.current_odds_away,
+          odds_home_after: oddsHome,
+          odds_draw_after: oddsDraw,
+          odds_away_after: oddsAway,
+          description: `📊 Odds shift: ${match.home_team} ${prevHome} → ${oddsHome} (${match.minute}')`,
+          raw_payload: raw,
+        })
+        .select()
+        .single();
+
+      if (insertError) {
+        if (insertError.code !== "23505") {
+          console.error("Insert error:", insertError.message);
+        }
+        return;
+      }
 
       if (insertedEvent) {
         getCommentary({
@@ -377,10 +412,13 @@ async function main() {
         const finalised = events.find((e: any) => e.Action === 'game_finalised')
         const withScore = events.filter((e: any) => e.Score?.Participant1?.Total?.Goals != null).pop()
         const liveEvent = events.find((e: any) => e.StatusId === 2 || e.Clock?.Running === true)
-        const scoreEvent = finalised || withScore || liveEvent
 
-        const homeScore = withScore?.Score?.Participant1?.Total?.Goals ?? 0
-        const awayScore = withScore?.Score?.Participant2?.Total?.Goals ?? 0
+        // Only update score kung may actual score data tayong nakuha;
+        // huwag i-default sa 0 kung walang withScore na nahanap.
+        if (!withScore) continue
+
+        const homeScore = withScore.Score.Participant1.Total.Goals
+        const awayScore = withScore.Score.Participant2.Total.Goals
         const isFinished = !!finalised
         const isLive = !isFinished && !!liveEvent
         const status = isFinished ? 'finished' : isLive ? 'inprogress' : match.status
