@@ -66,26 +66,50 @@ Give a sharp 2-sentence pundit take on what just happened and what it means for 
 
 async function processScoreEvent(raw: any) {
   try {
-    const fixtureId = raw.fixtureId ?? raw.fixture_id;
-    const gameState = raw.gameState ?? raw.game_state ?? "";
-    const minute = raw.elapsedTime ?? raw.elapsed_time ?? 0;
+    // Skip events na walang clock/status info (e.g. lineups, venue, weather, jersey)
+    const hasGameState = raw.StatusId != null || raw.Clock != null;
+    if (!hasGameState) return;
 
-    const stats = raw.stats ?? [];
+    const fixtureId = raw.fixtureId ?? raw.fixture_id ?? raw.FixtureId;
+    const gameState = raw.gameState ?? raw.game_state ?? raw.GameState ?? "";
+    const statusId = raw.StatusId ?? raw.statusId;
+    const clockRunning = raw.Clock?.Running ?? raw.clock?.running ?? false;
+    const clockSeconds = raw.Clock?.Seconds ?? raw.clock?.seconds ?? 0;
+    const minute = raw.elapsedTime ?? raw.elapsed_time ?? Math.floor(clockSeconds / 60);
+
+    const stats = raw.stats ?? raw.Stats ?? [];
     let homeScore = 0;
     let awayScore = 0;
-    for (const stat of stats) {
-      if (stat.key === 1) homeScore = stat.value;
-      if (stat.key === 2) awayScore = stat.value;
+
+    // Try array-style stats first
+    if (Array.isArray(stats)) {
+      for (const stat of stats) {
+        if (stat.key === 1) homeScore = stat.value;
+        if (stat.key === 2) awayScore = stat.value;
+      }
     }
 
+    // Try Score object (richer structure)
+    const scoreObj = raw.Score ?? raw.score;
+    if (scoreObj?.Participant1?.Total?.Goals != null) {
+      homeScore = scoreObj.Participant1.Total.Goals;
+    }
+    if (scoreObj?.Participant2?.Total?.Goals != null) {
+      awayScore = scoreObj.Participant2.Total.Goals;
+    }
+
+    const isFinished = statusId === 3 || gameState === "F" || raw.Action === "game_finalised";
+    const isLive = !isFinished && (statusId === 2 || clockRunning === true);
+
     let eventType = "state_change";
-    if (raw.eventType === "goal" || raw.event_type === "goal") eventType = "goal";
-    else if (raw.eventType === "yellowCard" || raw.event_type === "yellow_card") eventType = "card";
-    else if (raw.eventType === "redCard" || raw.event_type === "red_card") eventType = "card";
+    if (raw.eventType === "goal" || raw.event_type === "goal" || raw.Action === "goal") eventType = "goal";
+    else if (raw.eventType === "yellowCard" || raw.event_type === "yellow_card" || raw.Action === "yellow_card") eventType = "card";
+    else if (raw.eventType === "redCard" || raw.event_type === "red_card" || raw.Action === "red_card") eventType = "card";
+    else if (raw.Action === "kickoff") eventType = "kickoff";
 
     const { data: match } = await supabase
       .from("matches")
-      .select("home_team, away_team, home_score, away_score")
+      .select("home_team, away_team, home_score, away_score, status")
       .eq("fixture_id", fixtureId)
       .single();
 
@@ -93,25 +117,31 @@ async function processScoreEvent(raw: any) {
     const awayTeam = match?.away_team ?? "Away";
     const prevHomeScore = match?.home_score ?? 0;
     const prevAwayScore = match?.away_score ?? 0;
+    const prevStatus = match?.status ?? "prematch";
+const scoreChanged = homeScore !== prevHomeScore || awayScore !== prevAwayScore;
 
-    const scoreChanged = homeScore !== prevHomeScore || awayScore !== prevAwayScore;
+// Never downgrade from inprogress/finished back to prematch
+let newStatus = isFinished ? "finished" : isLive ? "inprogress" : prevStatus;
+if (prevStatus === "finished") newStatus = "finished";
+else if (prevStatus === "inprogress" && newStatus === "prematch") newStatus = "inprogress";
 
-    // Detect game state events
+const statusChanged = newStatus !== prevStatus;
+
+    // Detect halftime / fulltime as named events
     if (eventType === "state_change") {
-      if (gameState === "H") eventType = "halftime";
-      else if (gameState === "F") eventType = "fulltime";
-      else if (gameState === "1H" && minute === 0 && prevHomeScore === 0 && prevAwayScore === 0) eventType = "kickoff";
-      else if (!scoreChanged) return; // skip pure state_change with no score change
+      if (isFinished && prevStatus !== "finished") eventType = "fulltime";
+      else if (gameState === "H" && prevStatus !== "halftime_marked") eventType = "halftime";
+      else if (!scoreChanged && !statusChanged && raw.Action !== "kickoff") return;
     }
 
-    console.log(`⚽ [${fixtureId}] ${homeTeam} ${homeScore}-${awayScore} ${awayTeam} (${minute}') [${eventType}]`);
+    console.log(`⚽ [${fixtureId}] ${homeTeam} ${homeScore}-${awayScore} ${awayTeam} (${minute}') [${eventType}] status=${newStatus}`);
 
     await supabase.from("matches").upsert({
       fixture_id: fixtureId,
       home_score: homeScore,
       away_score: awayScore,
       minute,
-      status: gameState === "F" ? "finished" : "inprogress",
+      status: newStatus,
       updated_at: new Date().toISOString(),
     }, { onConflict: "fixture_id" });
 
@@ -125,7 +155,7 @@ async function processScoreEvent(raw: any) {
       ? `Half time — ${homeTeam} ${homeScore}-${awayScore} ${awayTeam}`
       : eventType === "fulltime"
       ? `Full Time — ${homeTeam} ${homeScore}-${awayScore} ${awayTeam}`
-      : `${eventType} at ${minute}'`
+      : `${eventType} at ${minute}'`;
 
     const { data: insertedEvent } = await supabase.from("match_events").insert({
       fixture_id: fixtureId,
@@ -164,7 +194,7 @@ async function processScoreEvent(raw: any) {
 
 async function processOddsEvent(raw: any) {
   try {
-    const fixtureId = raw.fixtureId ?? raw.fixture_id;
+    const fixtureId = raw.fixtureId ?? raw.fixture_id ?? raw.FixtureId;
     const priceNames: string[] = raw.priceNames ?? raw.price_names ?? [];
     const prices: number[] = raw.prices ?? [];
 
@@ -342,15 +372,15 @@ async function main() {
         if (!Array.isArray(events) || events.length === 0) continue
 
         const finalised = events.find((e: any) => e.Action === 'game_finalised')
-        const withScore = events.filter((e: any) => e.Score).pop()
-        const scoreEvent = finalised || withScore
+        const withScore = events.filter((e: any) => e.Score?.Participant1?.Total?.Goals != null).pop()
+        const liveEvent = events.find((e: any) => e.StatusId === 2 || e.Clock?.Running === true)
+        const scoreEvent = finalised || withScore || liveEvent
 
-        if (!scoreEvent?.Score) continue
-
-        const homeScore = scoreEvent.Score?.Participant1?.Total?.Goals ?? 0
-        const awayScore = scoreEvent.Score?.Participant2?.Total?.Goals ?? 0
+        const homeScore = withScore?.Score?.Participant1?.Total?.Goals ?? 0
+        const awayScore = withScore?.Score?.Participant2?.Total?.Goals ?? 0
         const isFinished = !!finalised
-        const status = isFinished ? 'finished' : match.status
+        const isLive = !isFinished && !!liveEvent
+        const status = isFinished ? 'finished' : isLive ? 'inprogress' : match.status
 
         await supabase.from('matches').update({
           home_score: homeScore,
