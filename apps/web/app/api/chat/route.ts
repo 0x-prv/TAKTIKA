@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 
 const TXLINE_BASE = 'https://txline.txodds.com'
 const TXLINE_TOKEN = process.env.TXLINE_API_TOKEN
-const WORLD_CUP_ID = 500007
 
 async function getTxLineHeaders() {
   const authRes = await fetch(`${TXLINE_BASE}/auth/guest/start`, {
@@ -71,6 +70,16 @@ function extractTeamName(message: string, fixtures: any[]): string | null {
   return null
 }
 
+const TWO_HOURS = 120 * 60 * 1000
+
+function classifyFixtures(fixtures: any[]) {
+  const now = Date.now()
+  const live = fixtures?.filter((f: any) => f.StartTime <= now && f.StartTime >= now - TWO_HOURS) || []
+  const upcoming = fixtures?.filter((f: any) => f.StartTime > now) || []
+  const finished = fixtures?.filter((f: any) => f.StartTime < now - TWO_HOURS) || []
+  return { live, upcoming, finished }
+}
+
 export async function POST(req: NextRequest) {
   const { message, history = [] } = await req.json()
   const intent = detectIntent(message)
@@ -81,7 +90,7 @@ export async function POST(req: NextRequest) {
   try {
     if (intent === 'live') {
       const fixtures = await getFixtures()
-      const live = fixtures?.filter((f: any) => f.Status === 'inprogress') || []
+      const { live } = classifyFixtures(fixtures)
       console.log('🔴 Live matches:', live.length)
       if (live.length > 0) {
         const scoresData = await Promise.all(
@@ -93,9 +102,10 @@ export async function POST(req: NextRequest) {
       }
     } else if (intent === 'schedule') {
       const fixtures = await getFixtures()
-      const upcoming = fixtures?.filter((f: any) => f.Status === 'prematch')?.slice(0, 5) || []
-      console.log('📅 Upcoming matches:', upcoming.length)
-      dataContext = `Upcoming World Cup fixtures from TxLINE:\n${JSON.stringify(upcoming)}`
+      const { upcoming } = classifyFixtures(fixtures)
+      const sorted = upcoming.sort((a: any, b: any) => a.StartTime - b.StartTime).slice(0, 5)
+      console.log('📅 Upcoming matches:', sorted.length)
+      dataContext = `Upcoming World Cup fixtures from TxLINE (StartTime is in epoch milliseconds):\n${JSON.stringify(sorted)}`
     } else if (intent === 'odds') {
       const fixtures = await getFixtures()
       const teamName = extractTeamName(message, fixtures)
@@ -124,15 +134,14 @@ export async function POST(req: NextRequest) {
       }
     } else {
       const fixtures = await getFixtures()
-      const live = fixtures?.filter((f: any) => f.Status === 'inprogress') || []
-      const upcoming = fixtures?.filter((f: any) => f.Status === 'prematch')?.slice(0, 3) || []
-      const finished = fixtures?.filter((f: any) => f.Status === 'finished') || []
+      const { live, upcoming, finished } = classifyFixtures(fixtures)
+      const nextFew = upcoming.sort((a: any, b: any) => a.StartTime - b.StartTime).slice(0, 3)
       console.log(`📊 Overview — Live: ${live.length}, Upcoming: ${upcoming.length}, Finished: ${finished.length}`)
       dataContext = `World Cup 2026 overview from TxLINE:
 - Live now: ${live.length} matches
 - Upcoming: ${upcoming.length} fixtures  
 - Finished: ${finished.length} matches
-Next matches: ${JSON.stringify(upcoming)}`
+Next matches (StartTime in epoch milliseconds): ${JSON.stringify(nextFew)}`
     }
   } catch (err) {
     console.error('❌ TxLINE error:', err)
@@ -144,8 +153,8 @@ Next matches: ${JSON.stringify(upcoming)}`
 Rules:
 - Be sharp, pundit-like, and confident. Max 3-4 sentences per answer.
 - ALWAYS use TxLINE data when available. Never guess scores or odds.
+- StartTime values are in epoch milliseconds — convert them to readable dates/times yourself before answering (e.g. "kicks off at 3PM UTC on July 5").
 - If no live data, say what you DO know from TxLINE (schedule, upcoming matches).
-- Format times in a fan-friendly way (e.g. "kicks off at 3PM UTC").
 - When discussing odds, explain what they mean (e.g. "Brazil are heavy favorites at 1.72").
 - Never say "I cannot access" — instead say what TxLINE data shows.
 
@@ -172,8 +181,14 @@ ${dataContext}`
     })
 
     const data = await res.json()
-    console.log('🤖 Groq response:', data.choices?.[0]?.message?.content?.slice(0, 100))
+
+    if (!data.choices?.[0]?.message?.content) {
+      console.error('❌ Groq bad response:', JSON.stringify(data))
+      return NextResponse.json({ error: 'Failed to respond' }, { status: 500 })
+    }
+
     const reply = data.choices[0].message.content
+    console.log('🤖 Groq response:', reply.slice(0, 100))
     return NextResponse.json({ reply })
   } catch (err) {
     console.error('❌ Groq error:', err)
