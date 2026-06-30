@@ -129,11 +129,14 @@ const statusChanged = newStatus !== prevStatus;
 
     // Detect halftime / fulltime as named events
     if (eventType === "state_change") {
-      if (isFinished && prevStatus !== "finished") eventType = "fulltime";
-      else if (gameState === "H" && prevStatus !== "halftime_marked") eventType = "halftime";
-      else if (!scoreChanged && !statusChanged && raw.Action !== "kickoff") return;
-    }
-
+  if (isFinished && prevStatus !== "finished") eventType = "fulltime";
+  else if (gameState === "H" && prevStatus !== "inprogress_halftime") eventType = "halftime";
+  else if (scoreChanged) {
+    eventType = "goal";
+  } else {
+    return;
+  }
+}
     console.log(`⚽ [${fixtureId}] ${homeTeam} ${homeScore}-${awayScore} ${awayTeam} (${minute}') [${eventType}] status=${newStatus}`);
 
     await supabase.from("matches").upsert({

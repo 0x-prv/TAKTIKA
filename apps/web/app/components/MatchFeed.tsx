@@ -84,6 +84,7 @@ function getEventEmoji(type: string): string {
     case 'kickoff': return '🟢'
     case 'halftime': return '⏸️'
     case 'fulltime': return '🏁'
+    case 'state_change': return '📍'
     default: return '📌'
   }
 }
