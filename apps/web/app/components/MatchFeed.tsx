@@ -32,21 +32,36 @@ export default function MatchFeed({
     return () => { supabase.removeChannel(channel) }
   }, [matchId])
 
+  // Only show events that are meaningful: either a "real" event type,
+  // or any event (even state_change) that carries AI commentary.
+  const visibleEvents = events.filter(
+    (e) => e.event_type !== 'state_change' || !!e.ai_commentary
+  )
+
   return (
     <div>
-      <p className="text-xs text-zinc-600 uppercase tracking-widest font-medium mb-4">
-        Live Feed
-      </p>
+      <div className="flex items-center justify-between mb-4">
+        <p className="text-xs text-zinc-600 uppercase tracking-widest font-medium">
+          Live Feed
+        </p>
+        <span className="flex items-center gap-1.5 text-xs text-zinc-700">
+          <span className="relative flex h-1.5 w-1.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ background: '#F59E0B' }}></span>
+            <span className="relative inline-flex rounded-full h-1.5 w-1.5" style={{ background: '#F59E0B' }}></span>
+          </span>
+          Agent monitoring
+        </span>
+      </div>
 
-      {events.length === 0 ? (
+      {visibleEvents.length === 0 ? (
         <div className="rounded-2xl py-16 text-center" style={{ border: '1px solid #1a1a1a', background: '#0d0d0d' }}>
           <div className="text-3xl mb-3">🤖</div>
-          <p className="text-sm text-zinc-500 font-medium">Waiting for match events</p>
-          <p className="text-xs text-zinc-700 mt-1">Events will appear here in real-time</p>
+          <p className="text-sm text-zinc-500 font-medium">No significant signals yet</p>
+          <p className="text-xs text-zinc-700 mt-1">Agent is scanning odds & match state in real-time</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {events.map((event) => (
+          {visibleEvents.map((event) => (
             <div key={event.id} className="rounded-xl px-5 py-4" style={{
               background: '#0d0d0d',
               border: '1px solid #1a1a1a'
@@ -84,7 +99,7 @@ function getEventEmoji(type: string): string {
     case 'kickoff': return '🟢'
     case 'halftime': return '⏸️'
     case 'fulltime': return '🏁'
-    case 'state_change': return '📍'
+    case 'state_change': return '🧠'
     default: return '📌'
   }
 }
