@@ -1,0 +1,15 @@
+{
+  "name": "@taktika/worker",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.39.0",
+    "axios": "^1.6.0",
+    "dotenv": "^16.0.0",
+    "tsx": "^4.0.0"
+  }
+}
