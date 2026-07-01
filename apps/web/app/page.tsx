@@ -6,7 +6,6 @@ import Hero from "./components/Hero";
 import StatsBar from "./components/StatsBar";
 import AIChat from './components/AIChat'
 import { getMatchPrediction } from './lib/predict'
-
 export const revalidate = 0
 
 async function getMatches(): Promise<Match[]> {

@@ -10,8 +10,23 @@ import Navbar from '../../components/Navbar'
 import MatchReplay from '../../components/MatchReplay'
 import AIChat from '../../components/AIChat'
 import CrowdVsMarket from '../../components/CrowdVsMarket'
-
+import AIStoryCard from "../../components/AIStoryCard";
+import MomentumCard from "../../components/MomentumCard";
+import WhatToWatchCard from "@/app/components/WhatToWatchCard";
+import WinProbabilityCard from "@/app/components/WinProbabilityCard";
+import TacticalBreakdownCard from "@/app/components/TacticalBreakdownCard";
 export const revalidate = 0
+
+interface MatchInsight {
+  fixture_id: number
+  story: string | null
+  momentum: number | null
+  home_win: number | null
+  draw: number | null
+  away_win: number | null
+  watch_next: string[] | null
+  tactical: string | null
+}
 
 async function getMatch(id: string): Promise<Match | null> {
   const { data } = await supabase
@@ -44,11 +59,21 @@ async function getVoteCounts(fixtureId: number) {
   return { home, draw, away, total: data.length }
 }
 
+async function getInsights(fixtureId: number): Promise<MatchInsight | null> {
+  const { data } = await supabase
+    .from('match_insights')
+    .select('*')
+    .eq('fixture_id', fixtureId)
+    .maybeSingle()
+  return data
+}
+
 export default async function MatchPage({ params }: { params: { id: string } }) {
   const match = await getMatch(params.id)
   if (!match) notFound()
   const events = await getEvents(params.id)
   const votes = await getVoteCounts(match.fixture_id)
+  const insight = await getInsights(match.fixture_id)
   const isLive = match.status === 'inprogress'
 
   const total = votes.total || 1
@@ -61,6 +86,40 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
       <Navbar />
 
       <div className="max-w-2xl mx-auto px-4 py-8">
+        <AIStoryCard
+          homeTeam={match.home_team}
+          awayTeam={match.away_team}
+          status={match.status}
+          story={insight?.story}
+        />
+
+        <MomentumCard
+          homeTeam={match.home_team}
+          awayTeam={match.away_team}
+          status={match.status}
+          momentum={insight?.momentum}
+        />
+
+        <WinProbabilityCard
+          homeTeam={match.home_team}
+          awayTeam={match.away_team}
+          status={match.status}
+          home={insight?.home_win}
+          draw={insight?.draw}
+          away={insight?.away_win}
+        />
+        <WhatToWatchCard
+          homeTeam={match.home_team}
+          awayTeam={match.away_team}
+          status={match.status}
+          watchNext={insight?.watch_next}
+        />
+        <TacticalBreakdownCard
+          homeTeam={match.home_team}
+          awayTeam={match.away_team}
+          status={match.status}
+          tactical={insight?.tactical}
+        />
         {/* Match Hero Card */}
         <div className="rounded-2xl mb-8 overflow-hidden" style={{
           background: 'linear-gradient(160deg, #111 0%, #0d0d0d 100%)',
