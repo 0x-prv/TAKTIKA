@@ -8,7 +8,8 @@ import { getFlagUrl } from '../../lib/flags'
 import { notFound } from 'next/navigation'
 import Navbar from '../../components/Navbar'
 import MatchReplay from '../../components/MatchReplay'
-
+import AIChat from '../../components/AIChat'
+import CrowdVsMarket from '../../components/CrowdVsMarket'
 
 export const revalidate = 0
 
@@ -31,21 +32,33 @@ async function getEvents(id: string): Promise<MatchEvent[]> {
   return data || []
 }
 
+async function getVoteCounts(fixtureId: number) {
+  const { data } = await supabase
+    .from('predictions')
+    .select('vote')
+    .eq('fixture_id', fixtureId)
+  if (!data) return { home: 0, draw: 0, away: 0, total: 0 }
+  const home = data.filter(d => d.vote === 'home').length
+  const draw = data.filter(d => d.vote === 'draw').length
+  const away = data.filter(d => d.vote === 'away').length
+  return { home, draw, away, total: data.length }
+}
+
 export default async function MatchPage({ params }: { params: { id: string } }) {
   const match = await getMatch(params.id)
   if (!match) notFound()
   const events = await getEvents(params.id)
+  const votes = await getVoteCounts(match.fixture_id)
   const isLive = match.status === 'inprogress'
+
+  const total = votes.total || 1
+  const fanHomePct = Math.round((votes.home / total) * 100)
+  const fanDrawPct = Math.round((votes.draw / total) * 100)
+  const fanAwayPct = Math.round((votes.away / total) * 100)
 
   return (
     <main className="min-h-screen text-white" style={{ background: '#0a0f1e' }}>
-      {/* Nav */}
-      <div style={{ borderBottom: '1px solid #1a1a1a' }} className="px-6 py-4 flex items-center justify-between">
-        <a href="/" className="text-zinc-600 text-sm hover:text-white transition flex items-center gap-2">
-          ← All Matches
-        </a>
-        <span className="text-xs text-zinc-700 uppercase tracking-widest">World Cup 2026</span>
-      </div>
+      <Navbar />
 
       <div className="max-w-2xl mx-auto px-4 py-8">
         {/* Match Hero Card */}
@@ -104,6 +117,11 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
                     {match.away_score ?? 0}
                   </span>
                 </div>
+                {isLive && match.minute && (
+                  <p className="text-xs mt-2 font-bold" style={{ color: '#F59E0B' }}>
+                    {match.minute}'
+                  </p>
+                )}
               </div>
 
               {/* Away */}
@@ -137,15 +155,27 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
           </div>
         </div>
 
-        {/* FINISHED: Debrief → Feed */}
+        {/* FINISHED */}
         {match.status === 'finished' && (
-          <><MatchReplay
-      events={events}
-      homeTeam={match.home_team}
-      awayTeam={match.away_team}
-      homeScore={match.home_score ?? 0}
-      awayScore={match.away_score ?? 0}
-    />
+          <>
+            <MatchReplay
+              events={events}
+              homeTeam={match.home_team}
+              awayTeam={match.away_team}
+              homeScore={match.home_score ?? 0}
+              awayScore={match.away_score ?? 0}
+            />
+            <CrowdVsMarket
+              homeTeam={match.home_team}
+              awayTeam={match.away_team}
+              fanHomePct={fanHomePct}
+              fanDrawPct={fanDrawPct}
+              fanAwayPct={fanAwayPct}
+              oddsHome={match.current_odds_home}
+              oddsDraw={match.current_odds_draw}
+              oddsAway={match.current_odds_away}
+              totalVotes={votes.total}
+            />
             <PostMatchDebrief
               homeTeam={match.home_team}
               awayTeam={match.away_team}
@@ -162,10 +192,21 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
           </>
         )}
 
-        {/* LIVE: Feed → Predictions → AI Analysis */}
+        {/* LIVE */}
         {match.status === 'inprogress' && (
           <>
             <MatchFeed matchId={Number(params.id)} initialEvents={events} />
+            <CrowdVsMarket
+              homeTeam={match.home_team}
+              awayTeam={match.away_team}
+              fanHomePct={fanHomePct}
+              fanDrawPct={fanDrawPct}
+              fanAwayPct={fanAwayPct}
+              oddsHome={match.current_odds_home}
+              oddsDraw={match.current_odds_draw}
+              oddsAway={match.current_odds_away}
+              totalVotes={votes.total}
+            />
             <PulsePredictions
               fixtureId={match.fixture_id}
               homeTeam={match.home_team}
@@ -175,10 +216,21 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
           </>
         )}
 
-        {/* PREMATCH: AI Analysis → Predictions → Feed */}
+        {/* PREMATCH */}
         {match.status === 'prematch' && (
           <>
             <AIAnalysis homeTeam={match.home_team} awayTeam={match.away_team} status={match.status} />
+            <CrowdVsMarket
+              homeTeam={match.home_team}
+              awayTeam={match.away_team}
+              fanHomePct={fanHomePct}
+              fanDrawPct={fanDrawPct}
+              fanAwayPct={fanAwayPct}
+              oddsHome={match.current_odds_home}
+              oddsDraw={match.current_odds_draw}
+              oddsAway={match.current_odds_away}
+              totalVotes={votes.total}
+            />
             <PulsePredictions
               fixtureId={match.fixture_id}
               homeTeam={match.home_team}
@@ -188,6 +240,8 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
           </>
         )}
       </div>
+
+      <AIChat />
     </main>
   )
 }

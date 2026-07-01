@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@supabase/supabase-js'
 
 const TXLINE_BASE = 'https://txline.txodds.com'
 const TXLINE_TOKEN = process.env.TXLINE_API_TOKEN
+
+const sb = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+)
 
 async function getTxLineHeaders() {
   const authRes = await fetch(`${TXLINE_BASE}/auth/guest/start`, {
@@ -30,31 +36,32 @@ async function getFixtures() {
 async function getOdds(fixtureId: string) {
   const headers = await getTxLineHeaders()
   const res = await fetch(`${TXLINE_BASE}/api/odds/snapshot/${fixtureId}`, { headers })
-  console.log('📦 Odds status:', res.status)
   return res.json()
 }
 
 async function getScores(fixtureId: string) {
   const headers = await getTxLineHeaders()
   const res = await fetch(`${TXLINE_BASE}/api/scores/snapshot/${fixtureId}`, { headers })
-  console.log('📦 Scores status:', res.status)
   return res.json()
 }
 
-async function getLiveScores(fixtureId: string) {
-  const headers = await getTxLineHeaders()
-  const res = await fetch(`${TXLINE_BASE}/api/scores/updates/${fixtureId}`, { headers })
-  console.log('📦 Live scores status:', res.status)
-  return res.json()
+const TWO_HOURS = 120 * 60 * 1000
+
+function classifyFixtures(fixtures: any[]) {
+  const now = Date.now()
+  const live = fixtures?.filter((f: any) => f.StartTime <= now && f.StartTime >= now - TWO_HOURS) || []
+  const upcoming = fixtures?.filter((f: any) => f.StartTime > now) || []
+  const finished = fixtures?.filter((f: any) => f.StartTime < now - TWO_HOURS) || []
+  return { live, upcoming, finished }
 }
 
 function detectIntent(message: string) {
   const msg = message.toLowerCase()
-  if (msg.includes('live') || msg.includes('score') || msg.includes('happening') || msg.includes('minute')) return 'live'
-  if (msg.includes('when') || msg.includes('next') || msg.includes('schedule') || msg.includes('play')) return 'schedule'
-  if (msg.includes('odds') || msg.includes('favor') || msg.includes('chance') || msg.includes('likely')) return 'odds'
-  if (msg.includes('goal') || msg.includes('card') || msg.includes('event') || msg.includes('happen') || msg.includes('why')) return 'events'
-  if (msg.includes('summary') || msg.includes('recap') || msg.includes('half') || msg.includes('summarize')) return 'summary'
+  if (msg.includes('live') || msg.includes('score') || msg.includes('happening') || msg.includes('minute') || msg.includes('current') || msg.includes('standing') || msg.includes('now')) return 'live'
+  if (msg.includes('when') || msg.includes('next') || msg.includes('schedule') || msg.includes('play') || msg.includes('upcoming')) return 'schedule'
+  if (msg.includes('odds') || msg.includes('favor') || msg.includes('chance') || msg.includes('likely') || msg.includes('bet')) return 'odds'
+  if (msg.includes('goal') || msg.includes('card') || msg.includes('event') || msg.includes('happen') || msg.includes('why') || msg.includes('red') || msg.includes('yellow')) return 'events'
+  if (msg.includes('summary') || msg.includes('recap') || msg.includes('half') || msg.includes('summarize') || msg.includes('result')) return 'summary'
   return 'general'
 }
 
@@ -70,16 +77,6 @@ function extractTeamName(message: string, fixtures: any[]): string | null {
   return null
 }
 
-const TWO_HOURS = 120 * 60 * 1000
-
-function classifyFixtures(fixtures: any[]) {
-  const now = Date.now()
-  const live = fixtures?.filter((f: any) => f.StartTime <= now && f.StartTime >= now - TWO_HOURS) || []
-  const upcoming = fixtures?.filter((f: any) => f.StartTime > now) || []
-  const finished = fixtures?.filter((f: any) => f.StartTime < now - TWO_HOURS) || []
-  return { live, upcoming, finished }
-}
-
 export async function POST(req: NextRequest) {
   const { message, history = [] } = await req.json()
   const intent = detectIntent(message)
@@ -89,76 +86,145 @@ export async function POST(req: NextRequest) {
 
   try {
     if (intent === 'live') {
-      const fixtures = await getFixtures()
-      const { live } = classifyFixtures(fixtures)
-      console.log('🔴 Live matches:', live.length)
-      if (live.length > 0) {
+      // Query Supabase first for actual live status
+      const { data: liveMatches } = await sb
+        .from('matches')
+        .select('*')
+        .eq('status', 'inprogress')
+
+      console.log('🔴 Live matches from Supabase:', liveMatches?.length ?? 0)
+
+      if (liveMatches && liveMatches.length > 0) {
+        // Get TxLINE scores for each live match
         const scoresData = await Promise.all(
-          live.slice(0, 3).map((f: any) => getLiveScores(String(f.FixtureId)))
+          liveMatches.slice(0, 3).map((m: any) => getScores(String(m.fixture_id)))
         )
-        dataContext = `Live matches from TxLINE:\n${JSON.stringify(live.slice(0, 3))}\n\nLive scores:\n${JSON.stringify(scoresData)}`
+        dataContext = `Currently LIVE matches:
+${liveMatches.map((m: any) => `• ${m.home_team} ${m.home_score ?? 0}-${m.away_score ?? 0} ${m.away_team} | Minute: ${m.minute ?? '?'}'`).join('\n')}
+
+Detailed TxLINE scores data: ${JSON.stringify(scoresData).slice(0, 1000)}`
       } else {
-        dataContext = `No live matches right now. TxLINE shows ${fixtures?.length || 0} total fixtures.`
+        // No live matches — show upcoming
+        const fixtures = await getFixtures()
+        const { upcoming } = classifyFixtures(fixtures)
+        const next = upcoming.sort((a: any, b: any) => a.StartTime - b.StartTime).slice(0, 3)
+        dataContext = `No live matches right now. Next upcoming matches:
+${next.map((f: any) => `• ${f.Participant1} vs ${f.Participant2} — ${new Date(f.StartTime).toUTCString()}`).join('\n')}`
       }
+
     } else if (intent === 'schedule') {
       const fixtures = await getFixtures()
       const { upcoming } = classifyFixtures(fixtures)
       const sorted = upcoming.sort((a: any, b: any) => a.StartTime - b.StartTime).slice(0, 5)
-      console.log('📅 Upcoming matches:', sorted.length)
-      dataContext = `Upcoming World Cup fixtures from TxLINE (StartTime is in epoch milliseconds):\n${JSON.stringify(sorted)}`
+
+      // Also check Supabase for prematch matches
+      const { data: prematchMatches } = await sb
+        .from('matches')
+        .select('*')
+        .eq('status', 'prematch')
+        .order('start_time', { ascending: true })
+        .limit(5)
+
+      console.log('📅 Upcoming from TxLINE:', sorted.length, '| From Supabase:', prematchMatches?.length ?? 0)
+
+      dataContext = `Upcoming World Cup fixtures:
+TxLINE data: ${sorted.map((f: any) => `• ${f.Participant1} vs ${f.Participant2} — ${new Date(f.StartTime).toUTCString()}`).join('\n')}
+${prematchMatches && prematchMatches.length > 0 ? `\nSupabase confirmed upcoming:\n${prematchMatches.map((m: any) => `• ${m.home_team} vs ${m.away_team} — ${m.start_time}`).join('\n')}` : ''}`
+
     } else if (intent === 'odds') {
       const fixtures = await getFixtures()
       const teamName = extractTeamName(message, fixtures)
       let targetFixtures = fixtures?.slice(0, 3) || []
+
       if (teamName) {
         targetFixtures = fixtures?.filter((f: any) =>
           f.Participant1 === teamName || f.Participant2 === teamName
         ).slice(0, 2) || []
       }
+
+      // Also check Supabase odds
+      const { data: dbMatches } = await sb
+        .from('matches')
+        .select('home_team, away_team, current_odds_home, current_odds_draw, current_odds_away')
+        .not('current_odds_home', 'is', null)
+        .limit(5)
+
       const oddsData = await Promise.all(
         targetFixtures.map((f: any) => getOdds(String(f.FixtureId)))
       )
-      dataContext = `Fixtures: ${JSON.stringify(targetFixtures)}\nOdds from TxLINE:\n${JSON.stringify(oddsData)}`
+
+      dataContext = `Odds data:
+TxLINE odds: ${JSON.stringify(oddsData).slice(0, 800)}
+${dbMatches && dbMatches.length > 0 ? `\nCurrent odds from our database:\n${dbMatches.map((m: any) => `• ${m.home_team} vs ${m.away_team}: Home ${m.current_odds_home} | Draw ${m.current_odds_draw} | Away ${m.current_odds_away}`).join('\n')}` : ''}`
+
     } else if (intent === 'events' || intent === 'summary') {
       const fixtures = await getFixtures()
       const teamName = extractTeamName(message, fixtures)
-      let targetFixture = fixtures?.[0]
+
+      // Check Supabase for recent events
+      let eventsQuery = sb
+        .from('match_events')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(10)
+
       if (teamName) {
-        targetFixture = fixtures?.find((f: any) =>
-          f.Participant1 === teamName || f.Participant2 === teamName
-        )
+        const { data: teamMatch } = await sb
+          .from('matches')
+          .select('fixture_id')
+          .or(`home_team.eq.${teamName},away_team.eq.${teamName}`)
+          .single()
+
+        if (teamMatch) {
+          eventsQuery = sb
+            .from('match_events')
+            .select('*')
+            .eq('fixture_id', teamMatch.fixture_id)
+            .order('created_at', { ascending: false })
+            .limit(10)
+        }
       }
-      if (targetFixture) {
-        const scores = await getScores(String(targetFixture.FixtureId))
-        dataContext = `Match: ${targetFixture.Participant1} vs ${targetFixture.Participant2}\nEvents from TxLINE:\n${JSON.stringify(scores)}`
-      }
+
+      const { data: recentEvents } = await eventsQuery
+      const scores = teamName ? await getScores(String(fixtures?.find((f: any) =>
+        f.Participant1 === teamName || f.Participant2 === teamName
+      )?.FixtureId ?? '')) : null
+
+      dataContext = `Recent match events:
+${recentEvents?.map((e: any) => `• ${e.event_type.toUpperCase()} — ${e.description} ${e.ai_commentary ? `(AI: ${e.ai_commentary})` : ''}`).join('\n') ?? 'No recent events'}
+${scores ? `\nTxLINE scores data: ${JSON.stringify(scores).slice(0, 500)}` : ''}`
+
     } else {
-      const fixtures = await getFixtures()
-      const { live, upcoming, finished } = classifyFixtures(fixtures)
-      const nextFew = upcoming.sort((a: any, b: any) => a.StartTime - b.StartTime).slice(0, 3)
-      console.log(`📊 Overview — Live: ${live.length}, Upcoming: ${upcoming.length}, Finished: ${finished.length}`)
-      dataContext = `World Cup 2026 overview from TxLINE:
-- Live now: ${live.length} matches
-- Upcoming: ${upcoming.length} fixtures  
-- Finished: ${finished.length} matches
-Next matches (StartTime in epoch milliseconds): ${JSON.stringify(nextFew)}`
+      // General overview
+      const { data: liveMatches } = await sb.from('matches').select('*').eq('status', 'inprogress')
+      const { data: upcomingMatches } = await sb.from('matches').select('*').eq('status', 'prematch').order('start_time', { ascending: true }).limit(3)
+      const { data: finishedMatches } = await sb.from('matches').select('*').eq('status', 'finished').limit(3)
+
+      console.log(`📊 Overview — Live: ${liveMatches?.length ?? 0}, Upcoming: ${upcomingMatches?.length ?? 0}, Finished: ${finishedMatches?.length ?? 0}`)
+
+      dataContext = `World Cup 2026 overview:
+- Live now: ${liveMatches?.length ?? 0} matches ${liveMatches && liveMatches.length > 0 ? `(${liveMatches.map((m: any) => `${m.home_team} vs ${m.away_team}`).join(', ')})` : ''}
+- Upcoming: ${upcomingMatches?.length ?? 0} fixtures ${upcomingMatches && upcomingMatches.length > 0 ? `\n  Next: ${upcomingMatches.map((m: any) => `${m.home_team} vs ${m.away_team} (${m.start_time})`).join('\n  ')}` : ''}
+- Finished: ${finishedMatches?.length ?? 0} matches ${finishedMatches && finishedMatches.length > 0 ? `(${finishedMatches.map((m: any) => `${m.home_team} ${m.home_score}-${m.away_score} ${m.away_team}`).join(', ')})` : ''}`
     }
+
   } catch (err) {
-    console.error('❌ TxLINE error:', err)
-    dataContext = 'TxLINE data temporarily unavailable.'
+    console.error('❌ Data error:', err)
+    dataContext = 'Live data temporarily unavailable.'
   }
 
-  const systemPrompt = `You are TAKTIKA AI, an elite World Cup 2026 football intelligence assistant powered by TxLINE live data.
+  const systemPrompt = `You are TAKTIKA AI, an elite autonomous World Cup 2026 intelligence agent powered by TxLINE live data and Supabase real-time database.
 
 Rules:
 - Be sharp, pundit-like, and confident. Max 3-4 sentences per answer.
-- ALWAYS use TxLINE data when available. Never guess scores or odds.
-- StartTime values are in epoch milliseconds — convert them to readable dates/times yourself before answering (e.g. "kicks off at 3PM UTC on July 5").
-- If no live data, say what you DO know from TxLINE (schedule, upcoming matches).
-- When discussing odds, explain what they mean (e.g. "Brazil are heavy favorites at 1.72").
-- Never say "I cannot access" — instead say what TxLINE data shows.
+- ALWAYS use the provided data. Never guess scores or odds.
+- Format times in a fan-friendly way (e.g. "kicks off at 3PM UTC").
+- When discussing odds, explain what they mean for the fan.
+- When discussing live matches, mention the current score and minute.
+- Never say "I cannot access" — you have live data, use it.
+- You are an autonomous agent — be proactive and insightful.
 
-Current TxLINE Data:
+Current Live Data:
 ${dataContext}`
 
   try {

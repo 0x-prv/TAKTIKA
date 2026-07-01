@@ -23,7 +23,7 @@ export default async function Home() {
   const liveMatches = matches.filter(m => m.status === 'inprogress')
   const upcomingMatches = matches.filter(m => m.status === 'prematch')
   const finishedMatches = matches.filter(m => m.status === 'finished')
-  const featuredMatch = upcomingMatches[0] || liveMatches[0]
+  const featuredMatch = liveMatches[0] || upcomingMatches[0]
 
   return (
     <main className="min-h-screen text-white" style={{ background: '#0a0f1e' }}>
