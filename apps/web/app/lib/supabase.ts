@@ -23,7 +23,14 @@ export type Match = {
 export type MatchEvent = {
   id: string
   fixture_id: number
-  event_type: 'goal' | 'card' | 'odds_shift' | 'kickoff' | 'halftime' | 'fulltime'
+  event_type:
+    | 'goal'
+    | 'card'
+    | 'odds_shift'
+    | 'kickoff'
+    | 'halftime'
+    | 'fulltime'
+    | 'state_change'
   description: string
   ai_commentary: string | null
   created_at: string
