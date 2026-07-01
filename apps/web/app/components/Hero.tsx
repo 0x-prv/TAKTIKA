@@ -1,12 +1,14 @@
 import Link from "next/link";
 import CountdownTimer from "./CountdownTimer";
 import { Match } from "../lib/supabase";
+import { Prediction } from "../lib/predict";
 
 type HeroProps = {
   match?: Match;
+  prediction?: Prediction | null;
 };
 
-export default function Hero({ match }: HeroProps) {
+export default function Hero({ match, prediction }: HeroProps) {
   if (!match) return null;
 
   const isLive = match.status === "inprogress";
@@ -116,54 +118,73 @@ export default function Hero({ match }: HeroProps) {
 
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-white">AI Prediction</h3>
-              <span className="rounded-full bg-green-500/20 px-3 py-1 text-xs font-semibold text-green-400">
-                HIGH
-              </span>
+              {prediction && (
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    prediction.confidence === "HIGH"
+                      ? "bg-green-500/20 text-green-400"
+                      : prediction.confidence === "MEDIUM"
+                      ? "bg-amber-500/20 text-amber-400"
+                      : "bg-slate-500/20 text-slate-400"
+                  }`}
+                >
+                  {prediction.confidence}
+                </span>
+              )}
             </div>
 
-            <div className="mt-8">
+            {prediction ? (
+              <>
+                <div className="mt-8">
 
-              <div className="mb-5">
-                <div className="mb-2 flex justify-between text-sm">
-                  <span>{match.home_team}</span>
-                  <span>72%</span>
+                  <div className="mb-5">
+                    <div className="mb-2 flex justify-between text-sm">
+                      <span>{match.home_team}</span>
+                      <span>{prediction.homePercent}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/10">
+                      <div className="h-2 rounded-full bg-amber-500" style={{ width: `${prediction.homePercent}%` }} />
+                    </div>
+                  </div>
+
+                  <div className="mb-5">
+                    <div className="mb-2 flex justify-between text-sm">
+                      <span>Draw</span>
+                      <span>{prediction.drawPercent}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/10">
+                      <div className="h-2 rounded-full bg-slate-500" style={{ width: `${prediction.drawPercent}%` }} />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-2 flex justify-between text-sm">
+                      <span>{match.away_team}</span>
+                      <span>{prediction.awayPercent}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/10">
+                      <div className="h-2 rounded-full bg-red-500" style={{ width: `${prediction.awayPercent}%` }} />
+                    </div>
+                  </div>
+
                 </div>
-                <div className="h-2 rounded-full bg-white/10">
-                  <div className="h-2 rounded-full bg-amber-500" style={{ width: "72%" }} />
+
+                <div className="mt-8 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4">
+                  <p className="text-xs uppercase tracking-widest text-amber-300">
+                    AI Insight
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-slate-300">
+                    {prediction.insight}
+                  </p>
                 </div>
+              </>
+            ) : (
+              <div className="mt-8 rounded-xl border border-white/10 bg-white/5 p-4">
+                <p className="text-sm leading-6 text-slate-400">
+                  Odds not yet available for this fixture — check back closer to kickoff.
+                </p>
               </div>
-
-              <div className="mb-5">
-                <div className="mb-2 flex justify-between text-sm">
-                  <span>Draw</span>
-                  <span>18%</span>
-                </div>
-                <div className="h-2 rounded-full bg-white/10">
-                  <div className="h-2 rounded-full bg-slate-500" style={{ width: "18%" }} />
-                </div>
-              </div>
-
-              <div>
-                <div className="mb-2 flex justify-between text-sm">
-                  <span>{match.away_team}</span>
-                  <span>10%</span>
-                </div>
-                <div className="h-2 rounded-full bg-white/10">
-                  <div className="h-2 rounded-full bg-red-500" style={{ width: "10%" }} />
-                </div>
-              </div>
-
-            </div>
-
-            <div className="mt-8 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4">
-              <p className="text-xs uppercase tracking-widest text-amber-300">
-                AI Insight
-              </p>
-              <p className="mt-2 text-sm leading-6 text-slate-300">
-                {match.home_team} enters this fixture with stronger momentum
-                based on recent performances and current market odds.
-              </p>
-            </div>
+            )}
 
           </div>
 

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import Hero from "./components/Hero";
 import StatsBar from "./components/StatsBar";
 import AIChat from './components/AIChat'
-
+import { getMatchPrediction } from './lib/predict'
 
 export const revalidate = 0
 
@@ -24,6 +24,7 @@ export default async function Home() {
   const upcomingMatches = matches.filter(m => m.status === 'prematch')
   const finishedMatches = matches.filter(m => m.status === 'finished')
   const featuredMatch = liveMatches[0] || upcomingMatches[0]
+const prediction = featuredMatch ? await getMatchPrediction(featuredMatch) : null
 
   return (
     <main className="min-h-screen text-white" style={{ background: '#0a0f1e' }}>
@@ -57,7 +58,7 @@ export default async function Home() {
 
       <div className="max-w-6xl mx-auto px-6 py-10 flex flex-col gap-10">
 
-  <Hero match={featuredMatch} />
+  <Hero match={featuredMatch} prediction={prediction} />
 <StatsBar
   total={matches.length}
   live={liveMatches.length}
