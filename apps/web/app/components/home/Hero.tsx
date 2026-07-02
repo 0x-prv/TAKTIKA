@@ -1,7 +1,8 @@
 import Link from "next/link";
-import CountdownTimer from "./CountdownTimer";
-import { Match } from "../lib/supabase";
-import { Prediction } from "../lib/predict";
+import CountdownTimer from "../CountdownTimer";
+import { Prediction } from "../../lib/predict";
+import { Match } from "../../lib/supabase";
+
 
 type HeroProps = {
   match?: Match;

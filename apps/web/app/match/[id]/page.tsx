@@ -1,20 +1,20 @@
 import { supabase } from '../../lib/supabase'
 import { Match, MatchEvent } from '../../lib/supabase'
-import MatchFeed from '../../components/MatchFeed'
-import AIAnalysis from '../../components/AIAnalysis'
-import PulsePredictions from '../../components/PulsePredictions'
-import PostMatchDebrief from '../../components/PostMatchDebrief'
 import { getFlagUrl } from '../../lib/flags'
 import { notFound } from 'next/navigation'
 import Navbar from '../../components/Navbar'
-import MatchReplay from '../../components/MatchReplay'
 import AIChat from '../../components/AIChat'
-import CrowdVsMarket from '../../components/CrowdVsMarket'
-import AIStoryCard from "../../components/AIStoryCard";
-import MomentumCard from "../../components/MomentumCard";
-import WhatToWatchCard from "@/app/components/WhatToWatchCard";
-import WinProbabilityCard from "@/app/components/WinProbabilityCard";
-import TacticalBreakdownCard from "@/app/components/TacticalBreakdownCard";
+import MatchFeed from '../../components/match/MatchFeed'
+import AIAnalysis from '../../components/match/AIAnalysis'
+import PulsePredictions from '../../components/match/PulsePredictions'
+import PostMatchDebrief from '../../components/match/PostMatchDebrief'
+import MatchReplay from '../../components/match/MatchReplay'
+import CrowdVsMarket from '../../components/match/CrowdVsMarket'
+import AIStoryCard from "../../components/match/AIStoryCard";
+import MomentumCard from "../../components/match/MomentumCard";
+import WhatToWatchCard from "@/app/components/match/WhatToWatchCard";
+import WinProbabilityCard from "@/app/components/match/WinProbabilityCard";
+import TacticalBreakdownCard from "@/app/components/match/TacticalBreakdownCard";
 export const revalidate = 0
 
 interface MatchInsight {
@@ -26,8 +26,8 @@ interface MatchInsight {
   away_win: number | null
   watch_next: string[] | null
   tactical: string | null
-  recommendation: string | null   // ← BAGO
-  confidence: number | null        // ← BAGO
+  recommendation: string | null
+  confidence: number | null
 }
 
 async function getMatch(id: string): Promise<Match | null> {
@@ -67,11 +67,11 @@ async function getInsights(fixtureId: number): Promise<MatchInsight | null> {
     .select('*')
     .eq('fixture_id', fixtureId)
     .maybeSingle()
-  
+
   if (error) {
     console.log("🔍 DEBUG getInsights ERROR:", error)
   }
-  
+
   return data
 }
 
@@ -80,9 +80,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
   if (!match) notFound()
   const events = await getEvents(params.id)
   const votes = await getVoteCounts(match.fixture_id)
- console.log("🔍 DEBUG match.fixture_id:", match.fixture_id, typeof match.fixture_id)
-const insight = await getInsights(match.fixture_id)
-console.log("🔍 DEBUG insight:", insight)
+  const insight = await getInsights(match.fixture_id)
   const isLive = match.status === 'inprogress'
 
   const total = votes.total || 1
@@ -94,49 +92,13 @@ console.log("🔍 DEBUG insight:", insight)
     <main className="min-h-screen text-white" style={{ background: '#0a0f1e' }}>
       <Navbar />
 
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        <AIStoryCard
-          homeTeam={match.home_team}
-          awayTeam={match.away_team}
-          status={match.status}
-          story={insight?.story}
-        />
+      <div className="max-w-6xl mx-auto px-4 py-8">
 
-        <MomentumCard
-          homeTeam={match.home_team}
-          awayTeam={match.away_team}
-          status={match.status}
-          momentum={insight?.momentum}
-        />
-
-        <WinProbabilityCard
-          homeTeam={match.home_team}
-          awayTeam={match.away_team}
-          status={match.status}
-          home={insight?.home_win}
-          draw={insight?.draw}
-          away={insight?.away_win}
-        />
-        <WhatToWatchCard
-          homeTeam={match.home_team}
-          awayTeam={match.away_team}
-          status={match.status}
-          watchNext={insight?.watch_next}
-        />
-        <TacticalBreakdownCard
-  homeTeam={match.home_team}
-  awayTeam={match.away_team}
-  status={match.status}
-  tactical={insight?.tactical}
-  recommendation={insight?.recommendation}   // ← BAGO
-  confidence={insight?.confidence}            // ← BAGO
-/>
-        {/* Match Hero Card */}
+        {/* ============ MATCH HEADER — FULL WIDTH ============ */}
         <div className="rounded-2xl mb-8 overflow-hidden" style={{
           background: 'linear-gradient(160deg, #111 0%, #0d0d0d 100%)',
           border: '1px solid #1f1f1f'
         }}>
-          {/* Status bar */}
           <div className="px-6 pt-5 flex items-center justify-between">
             <span className="text-xs text-zinc-600 uppercase tracking-widest font-medium">
               Group Stage
@@ -156,10 +118,8 @@ console.log("🔍 DEBUG insight:", insight)
             )}
           </div>
 
-          {/* Score section */}
           <div className="px-8 py-8">
             <div className="flex items-center justify-between gap-4">
-              {/* Home */}
               <div className="flex-1 text-right">
                 <div className="flex items-center gap-2 justify-end">
                   {getFlagUrl(match.home_team) && (
@@ -170,7 +130,6 @@ console.log("🔍 DEBUG insight:", insight)
                 <p className="text-xs text-zinc-600 mt-1 uppercase tracking-widest">Home</p>
               </div>
 
-              {/* Score */}
               <div className="text-center shrink-0">
                 <div className="flex items-center gap-3">
                   <span className="text-6xl font-black tabular-nums" style={{
@@ -194,7 +153,6 @@ console.log("🔍 DEBUG insight:", insight)
                 )}
               </div>
 
-              {/* Away */}
               <div className="flex-1 text-left">
                 <div className="flex items-center gap-2">
                   <p className="text-2xl font-bold tracking-tight leading-tight">{match.away_team}</p>
@@ -206,7 +164,6 @@ console.log("🔍 DEBUG insight:", insight)
               </div>
             </div>
 
-            {/* Odds strip */}
             {(match.current_odds_home || match.current_odds_draw || match.current_odds_away) && (
               <div className="mt-6 pt-6 flex justify-center gap-4" style={{ borderTop: '1px solid #1a1a1a' }}>
                 {[
@@ -225,71 +182,44 @@ console.log("🔍 DEBUG insight:", insight)
           </div>
         </div>
 
-        {/* FINISHED */}
-        {match.status === 'finished' && (
-          <>
-            <MatchReplay
-              events={events}
-              homeTeam={match.home_team}
-              awayTeam={match.away_team}
-              homeScore={match.home_score ?? 0}
-              awayScore={match.away_score ?? 0}
-            />
-            <CrowdVsMarket
-              homeTeam={match.home_team}
-              awayTeam={match.away_team}
-              fanHomePct={fanHomePct}
-              fanDrawPct={fanDrawPct}
-              fanAwayPct={fanAwayPct}
-              oddsHome={match.current_odds_home}
-              oddsDraw={match.current_odds_draw}
-              oddsAway={match.current_odds_away}
-              totalVotes={votes.total}
-            />
-            <PostMatchDebrief
-              homeTeam={match.home_team}
-              awayTeam={match.away_team}
-              homeScore={match.home_score ?? 0}
-              awayScore={match.away_score ?? 0}
-              events={events}
-            />
-            <PulsePredictions
-              fixtureId={match.fixture_id}
-              homeTeam={match.home_team}
-              awayTeam={match.away_team}
-            />
-            <MatchFeed matchId={Number(params.id)} initialEvents={events} />
-          </>
-        )}
+        {/* ============ 2-COLUMN GRID ============ */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
 
-        {/* LIVE */}
-        {match.status === 'inprogress' && (
-          <>
-            <MatchFeed matchId={Number(params.id)} initialEvents={events} />
-            <CrowdVsMarket
-              homeTeam={match.home_team}
-              awayTeam={match.away_team}
-              fanHomePct={fanHomePct}
-              fanDrawPct={fanDrawPct}
-              fanAwayPct={fanAwayPct}
-              oddsHome={match.current_odds_home}
-              oddsDraw={match.current_odds_draw}
-              oddsAway={match.current_odds_away}
-              totalVotes={votes.total}
-            />
-            <PulsePredictions
-              fixtureId={match.fixture_id}
-              homeTeam={match.home_team}
-              awayTeam={match.away_team}
-            />
-            <AIAnalysis homeTeam={match.home_team} awayTeam={match.away_team} status={match.status} />
-          </>
-        )}
+          {/* LEFT COLUMN */}
+          <div className="space-y-6">
+            {(match.status === 'inprogress' || match.status === 'prematch') && (
+              <AIAnalysis homeTeam={match.home_team} awayTeam={match.away_team} status={match.status} />
+            )}
 
-        {/* PREMATCH */}
-        {match.status === 'prematch' && (
-          <>
-            <AIAnalysis homeTeam={match.home_team} awayTeam={match.away_team} status={match.status} />
+            <MomentumCard
+              homeTeam={match.home_team}
+              awayTeam={match.away_team}
+              status={match.status}
+              momentum={insight?.momentum}
+            />
+
+            <WinProbabilityCard
+              homeTeam={match.home_team}
+              awayTeam={match.away_team}
+              status={match.status}
+              home={insight?.home_win}
+              draw={insight?.draw}
+              away={insight?.away_win}
+            />
+
+            {match.status === 'finished' && (
+              <MatchReplay
+                events={events}
+                homeTeam={match.home_team}
+                awayTeam={match.away_team}
+                homeScore={match.home_score ?? 0}
+                awayScore={match.away_score ?? 0}
+              />
+            )}
+          </div>
+
+          {/* RIGHT COLUMN */}
+          <div className="space-y-6">
             <CrowdVsMarket
               homeTeam={match.home_team}
               awayTeam={match.away_team}
@@ -301,14 +231,52 @@ console.log("🔍 DEBUG insight:", insight)
               oddsAway={match.current_odds_away}
               totalVotes={votes.total}
             />
+
             <PulsePredictions
               fixtureId={match.fixture_id}
               homeTeam={match.home_team}
               awayTeam={match.away_team}
             />
+
+            {match.status === 'finished' && (
+              <PostMatchDebrief
+                homeTeam={match.home_team}
+                awayTeam={match.away_team}
+                homeScore={match.home_score ?? 0}
+                awayScore={match.away_score ?? 0}
+                events={events}
+              />
+            )}
+
             <MatchFeed matchId={Number(params.id)} initialEvents={events} />
-          </>
-        )}
+          </div>
+
+        </div>
+
+        {/* ============ LONG-FORM AI SECTIONS — FULL WIDTH, PINAKA-ILALIM ============ */}
+        <AIStoryCard
+          homeTeam={match.home_team}
+          awayTeam={match.away_team}
+          status={match.status}
+          story={insight?.story}
+        />
+
+        <WhatToWatchCard
+          homeTeam={match.home_team}
+          awayTeam={match.away_team}
+          status={match.status}
+          watchNext={insight?.watch_next}
+        />
+
+        <TacticalBreakdownCard
+          homeTeam={match.home_team}
+          awayTeam={match.away_team}
+          status={match.status}
+          tactical={insight?.tactical}
+          recommendation={insight?.recommendation}
+          confidence={insight?.confidence}
+        />
+
       </div>
 
       <AIChat />

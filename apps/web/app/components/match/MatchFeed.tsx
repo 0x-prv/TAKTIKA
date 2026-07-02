@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { supabase, MatchEvent } from '../lib/supabase'
+import { supabase, MatchEvent } from '../../lib/supabase'
+
 
 export default function MatchFeed({
   matchId,
@@ -32,11 +33,9 @@ export default function MatchFeed({
     return () => { supabase.removeChannel(channel) }
   }, [matchId])
 
-  // Only show events that are meaningful: either a "real" event type,
-  // or any event (even state_change) that carries AI commentary.
   const visibleEvents = events.filter(
-    (e) => e.event_type !== 'state_change' || !!e.ai_commentary
-  )
+  (e) => !!e.ai_commentary || e.event_type !== 'odds_shift'
+)
 
   return (
     <div>

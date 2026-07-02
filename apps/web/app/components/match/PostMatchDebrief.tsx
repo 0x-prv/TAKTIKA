@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { MatchEvent } from '../lib/supabase'
+import { MatchEvent } from '../../lib/supabase'
 
 type Debrief = {
   headline: string

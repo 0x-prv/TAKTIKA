@@ -14,23 +14,20 @@ export async function processScoreEvent(raw: any) {
     const clockSeconds = raw.Clock?.Seconds ?? raw.clock?.seconds ?? 0;
     const minute = raw.elapsedTime ?? raw.elapsed_time ?? Math.floor(clockSeconds / 60);
 
-    const stats = raw.stats ?? raw.Stats ?? [];
-    let homeScore = 0;
-    let awayScore = 0;
-
-    if (Array.isArray(stats)) {
-      for (const stat of stats) {
-        if (stat.key === 1) homeScore = stat.value;
-        if (stat.key === 2) awayScore = stat.value;
-      }
-    }
+    // IMPORTANT: only trust an explicit Score object for goal counts.
+    // The "Stats"/"stats" field on routine events (possession, throw_in, etc.)
+    // is a stat-category map (e.g. shots, corners), NOT goals — and it's an
+    // object like {"1":1,"2":0}, not an array, so treating it as a score
+    // source produced false 0-0 resets on every non-goal event.
+    let rawHomeScore: number | null = null;
+    let rawAwayScore: number | null = null;
 
     const scoreObj = raw.Score ?? raw.score;
     if (scoreObj?.Participant1?.Total?.Goals != null) {
-      homeScore = scoreObj.Participant1.Total.Goals;
+      rawHomeScore = scoreObj.Participant1.Total.Goals;
     }
     if (scoreObj?.Participant2?.Total?.Goals != null) {
-      awayScore = scoreObj.Participant2.Total.Goals;
+      rawAwayScore = scoreObj.Participant2.Total.Goals;
     }
 
     const isFinished = statusId === 3 || gameState === "F" || raw.Action === "game_finalised";
@@ -38,8 +35,8 @@ export async function processScoreEvent(raw: any) {
 
     let eventType = "state_change";
     if (raw.eventType === "goal" || raw.event_type === "goal" || raw.Action === "goal") eventType = "goal";
-    else if (raw.eventType === "yellowCard" || raw.event_type === "yellow_card" || raw.Action === "yellow_card") eventType = "card";
-    else if (raw.eventType === "redCard" || raw.event_type === "red_card" || raw.Action === "red_card") eventType = "card";
+    else if (raw.eventType === "yellowCard" || raw.event_type === "yellow_card" || raw.Action === "yellow_card") eventType = "yellow_card";
+    else if (raw.eventType === "redCard" || raw.event_type === "red_card" || raw.Action === "red_card") eventType = "red_card";
     else if (raw.Action === "kickoff") eventType = "kickoff";
 
     const { data: match } = await supabase
@@ -52,9 +49,15 @@ export async function processScoreEvent(raw: any) {
 
     const homeTeam = match.home_team;
     const awayTeam = match.away_team;
-    const prevHomeScore = match.home_score ?? 0;
-    const prevAwayScore = match.away_score ?? 0;
+    const prevHomeScore: number = match.home_score ?? 0;
+    const prevAwayScore: number = match.away_score ?? 0;
     const prevStatus = match.status ?? "prematch";
+
+    // No genuine score data in this payload → carry forward the last known
+    // score. This prevents routine events (possession, throw-ins, clock
+    // adjustments) from ever being misread as score changes.
+    const homeScore: number = rawHomeScore ?? prevHomeScore;
+    const awayScore: number = rawAwayScore ?? prevAwayScore;
 
     const scoreChanged = homeScore !== prevHomeScore || awayScore !== prevAwayScore;
 
@@ -73,7 +76,7 @@ export async function processScoreEvent(raw: any) {
 
     console.log(`⚽ [${fixtureId}] ${homeTeam} ${homeScore}-${awayScore} ${awayTeam} (${minute}') [${eventType}] status=${newStatus}`);
 
-    await supabase.from("matches").upsert({
+    const { error: matchUpsertError } = await supabase.from("matches").upsert({
       fixture_id: fixtureId,
       home_score: homeScore,
       away_score: awayScore,
@@ -82,10 +85,16 @@ export async function processScoreEvent(raw: any) {
       updated_at: new Date().toISOString(),
     }, { onConflict: "fixture_id" });
 
+    if (matchUpsertError) {
+      console.error("matches upsert error:", matchUpsertError);
+    }
+
     const description = eventType === "goal"
       ? `GOAL! ${homeTeam} ${homeScore}-${awayScore} ${awayTeam} (${minute}')`
-      : eventType === "card"
-      ? `Card shown at ${minute}' — ${homeTeam} vs ${awayTeam}`
+      : eventType === "yellow_card"
+      ? `Yellow card shown at ${minute}' — ${homeTeam} vs ${awayTeam}`
+      : eventType === "red_card"
+      ? `Red card! ${minute}' — ${homeTeam} vs ${awayTeam}`
       : eventType === "kickoff"
       ? `Match kicks off! ${homeTeam} vs ${awayTeam}`
       : eventType === "halftime"
@@ -94,7 +103,7 @@ export async function processScoreEvent(raw: any) {
       ? `Full Time — ${homeTeam} ${homeScore}-${awayScore} ${awayTeam}`
       : `${eventType} at ${minute}'`;
 
-    const { data: insertedEvent } = await supabase.from("match_events").insert({
+    const { data: insertedEvent, error: insertError } = await supabase.from("match_events").insert({
       fixture_id: fixtureId,
       event_type: eventType,
       home_team: homeTeam,
@@ -106,7 +115,16 @@ export async function processScoreEvent(raw: any) {
       raw_payload: raw,
     }).select().single();
 
-    if (insertedEvent && (scoreChanged || ['goal', 'card', 'kickoff', 'halftime', 'fulltime'].includes(eventType))) {
+    if (insertError) {
+      // Duplicate-key errors here are expected/harmless now: they mean the
+      // exact same (fixture, eventType, score) combo was already recorded,
+      // which is correct behavior for a genuinely repeated state.
+      if (insertError.code !== "23505") {
+        console.error("match_events insert error:", insertError);
+      }
+    }
+
+    if (insertedEvent && (scoreChanged || ['goal', 'yellow_card', 'red_card', 'kickoff', 'halftime', 'fulltime'].includes(eventType))) {
       getCommentary({
         homeTeam,
         awayTeam,
@@ -125,7 +143,7 @@ export async function processScoreEvent(raw: any) {
       });
     }
 
-    const isRedCard = raw.eventType === "redCard" || raw.event_type === "red_card" || raw.Action === "red_card";
+    const isRedCard = eventType === "red_card";
     const isSignificantForInsights = scoreChanged || isRedCard || ['goal', 'kickoff', 'halftime', 'fulltime'].includes(eventType);
 
     if (insertedEvent && isSignificantForInsights) {

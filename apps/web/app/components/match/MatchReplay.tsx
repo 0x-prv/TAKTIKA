@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { MatchEvent } from '../lib/supabase'
+import { MatchEvent } from '../../lib/supabase'
 
 function getEventEmoji(type: string): string {
   switch (type) {

@@ -1,9 +1,9 @@
 import { supabase } from './lib/supabase'
-import MatchCard from './components/MatchCard'
+import MatchCard from './components/home/MatchCard'
 import { Match } from './lib/supabase'
 import Link from 'next/link'
-import Hero from "./components/Hero";
-import StatsBar from "./components/StatsBar";
+import Hero from "./components/home/Hero";
+import StatsBar from "./components/home/StatsBar";
 import AIChat from './components/AIChat'
 import { getMatchPrediction } from './lib/predict'
 export const revalidate = 0
