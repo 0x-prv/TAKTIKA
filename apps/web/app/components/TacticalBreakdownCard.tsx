@@ -3,6 +3,8 @@ interface TacticalBreakdownCardProps {
   awayTeam: string
   status: string
   tactical?: string | null
+  recommendation?: string | null
+  confidence?: number | null
 }
 
 export default function TacticalBreakdownCard({
@@ -10,16 +12,20 @@ export default function TacticalBreakdownCard({
   awayTeam,
   status,
   tactical,
+  recommendation,
+  confidence: confidenceProp,
 }: TacticalBreakdownCardProps) {
   const analysis = tactical ?? "Generating AI insights..."
 
   const confidence =
-    status === "prematch"
+    confidenceProp ??
+    (status === "prematch"
       ? 76
       : status === "finished"
       ? 98
-      : 89
+      : 89)
 
+  const recommendationText = recommendation ?? "Analyzing match momentum..."
   return (
     <section
       className="rounded-2xl p-6 mb-6"
@@ -85,11 +91,9 @@ export default function TacticalBreakdownCard({
           AI Recommendation
         </p>
 
-        <p className="text-sm leading-7 text-zinc-300">
-          Watch for tactical adjustments over the next few
-          minutes. A substitution or change in attacking
-          shape could significantly alter the momentum.
-        </p>
+      <p className="text-sm leading-7 text-zinc-300">
+  {recommendationText}
+</p>
       </div>
     </section>
   )

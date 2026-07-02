@@ -26,6 +26,8 @@ interface MatchInsight {
   away_win: number | null
   watch_next: string[] | null
   tactical: string | null
+  recommendation: string | null   // ← BAGO
+  confidence: number | null        // ← BAGO
 }
 
 async function getMatch(id: string): Promise<Match | null> {
@@ -60,11 +62,16 @@ async function getVoteCounts(fixtureId: number) {
 }
 
 async function getInsights(fixtureId: number): Promise<MatchInsight | null> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('match_insights')
     .select('*')
     .eq('fixture_id', fixtureId)
     .maybeSingle()
+  
+  if (error) {
+    console.log("🔍 DEBUG getInsights ERROR:", error)
+  }
+  
   return data
 }
 
@@ -73,7 +80,9 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
   if (!match) notFound()
   const events = await getEvents(params.id)
   const votes = await getVoteCounts(match.fixture_id)
-  const insight = await getInsights(match.fixture_id)
+ console.log("🔍 DEBUG match.fixture_id:", match.fixture_id, typeof match.fixture_id)
+const insight = await getInsights(match.fixture_id)
+console.log("🔍 DEBUG insight:", insight)
   const isLive = match.status === 'inprogress'
 
   const total = votes.total || 1
@@ -115,11 +124,13 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
           watchNext={insight?.watch_next}
         />
         <TacticalBreakdownCard
-          homeTeam={match.home_team}
-          awayTeam={match.away_team}
-          status={match.status}
-          tactical={insight?.tactical}
-        />
+  homeTeam={match.home_team}
+  awayTeam={match.away_team}
+  status={match.status}
+  tactical={insight?.tactical}
+  recommendation={insight?.recommendation}   // ← BAGO
+  confidence={insight?.confidence}            // ← BAGO
+/>
         {/* Match Hero Card */}
         <div className="rounded-2xl mb-8 overflow-hidden" style={{
           background: 'linear-gradient(160deg, #111 0%, #0d0d0d 100%)',

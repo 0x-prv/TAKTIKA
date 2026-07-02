@@ -1,5 +1,5 @@
 import { supabase } from "../lib/supabase";
-import { generateMatchStory } from "../lib/groq";
+import { generateMatchStory, generateWatchNext, generateTacticalBreakdown, generateRecommendation, calculateConfidence } from "../lib/groq";
 import { calculateWinProbability } from "../lib/probability";
 
 interface MatchForInsights {
@@ -38,24 +38,76 @@ export async function generateAndSaveInsights(match: MatchForInsights) {
       oddsRow?.current_odds_away ?? null
     );
 
-    const story = await generateMatchStory({
-      homeTeam: match.homeTeam,
-      awayTeam: match.awayTeam,
-      minute: match.minute,
-      homeScore: match.homeScore,
-      awayScore: match.awayScore,
-    });
+    const [story, watchNext, tactical, recommendation] = await Promise.all([
+  generateMatchStory({
+    homeTeam: match.homeTeam,
+    awayTeam: match.awayTeam,
+    minute: match.minute,
+    homeScore: match.homeScore,
+    awayScore: match.awayScore,
+  }),
+  generateWatchNext({
+    homeTeam: match.homeTeam,
+    awayTeam: match.awayTeam,
+    minute: match.minute,
+    homeScore: match.homeScore,
+    awayScore: match.awayScore,
+  }),
+  generateTacticalBreakdown({
+    homeTeam: match.homeTeam,
+    awayTeam: match.awayTeam,
+    minute: match.minute,
+    homeScore: match.homeScore,
+    awayScore: match.awayScore,
+  }),
+  generateRecommendation({
+    homeTeam: match.homeTeam,
+    awayTeam: match.awayTeam,
+    minute: match.minute,
+    homeScore: match.homeScore,
+    awayScore: match.awayScore,
+  }),
+]);
 
-    await supabase.from("match_insights").upsert({
-      fixture_id: match.fixtureId,
-      story: story || undefined,
-      home_win: winProb.homeWin,
-      draw: winProb.draw,
-      away_win: winProb.awayWin,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "fixture_id" });
+// Confidence hindi AI call, simpleng formula lang — wala sa Promise.all
+const confidence = calculateConfidence({
+  homeTeam: match.homeTeam,
+  awayTeam: match.awayTeam,
+  minute: match.minute,
+  homeScore: match.homeScore,
+  awayScore: match.awayScore,
+});
 
-    console.log(`🧠 Insights saved for fixture ${match.fixtureId} (story: ${!!story}, win%: ${winProb.homeWin}/${winProb.draw}/${winProb.awayWin})`);
+    // Momentum: derive mula sa win probability skew (home vs away, draw excluded)
+    // Halimbawa: home_win=45, away_win=25 → home momentum mas mataas
+    const homeAwayTotal = winProb.homeWin + winProb.awayWin;
+    const homeMomentum = homeAwayTotal > 0
+      ? Math.round((winProb.homeWin / homeAwayTotal) * 100)
+      : 50;
+    const awayMomentum = 100 - homeMomentum;
+
+const { error: insightsUpsertError } = await supabase.from("match_insights").upsert({
+  fixture_id: match.fixtureId,
+  story: story || "Match story unavailable.",
+  watch_next: watchNext,
+  tactical: tactical,
+  recommendation: recommendation,
+  confidence: confidence,
+  momentum: homeMomentum,
+  momentum_away: awayMomentum,
+  home_win: winProb.homeWin,
+  draw: winProb.draw,
+  away_win: winProb.awayWin,
+  updated_at: new Date().toISOString(),
+}, { onConflict: "fixture_id" });
+if (insightsUpsertError) {
+  console.error("❌ match_insights upsert error:", insightsUpsertError);
+} else {
+  console.log(`✅ match_insights row saved for fixture ${match.fixtureId}`);
+}
+    console.log(
+      `🧠 Insights saved for fixture ${match.fixtureId} (story: ${!!story}, watchNext: ${watchNext.length}, tactical: ${!!tactical}, momentum: ${homeMomentum}/${awayMomentum}, win%: ${winProb.homeWin}/${winProb.draw}/${winProb.awayWin})`
+    );
   } catch (err) {
     console.error("generateAndSaveInsights error:", err);
   }

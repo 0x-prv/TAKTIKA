@@ -4,12 +4,20 @@ import { getCommentary } from "../lib/groq";
 export async function processOddsEvent(raw: any) {
   try {
     const fixtureId = raw.fixtureId ?? raw.fixture_id ?? raw.FixtureId;
-    const priceNames: string[] = raw.priceNames ?? raw.price_names ?? [];
-    const prices: number[] = raw.prices ?? [];
+    const superOddsType = raw.SuperOddsType ?? raw.superOddsType;
+    const marketPeriod = raw.MarketPeriod ?? raw.marketPeriod;
 
-    const homeIdx = priceNames.findIndex((n: string) => n === "1");
-    const drawIdx = priceNames.findIndex((n: string) => n === "X");
-    const awayIdx = priceNames.findIndex((n: string) => n === "2");
+    // Piliin lang natin ang totoong Home/Draw/Away market para sa BUONG LARO
+    // (hindi 1st half / 2nd half lang), at 'wag ang handicaps/totals
+    if (superOddsType !== "1X2_PARTICIPANT_RESULT") return;
+    if (marketPeriod !== null && marketPeriod !== undefined) return;
+
+    const priceNames: string[] = raw.PriceNames ?? raw.priceNames ?? raw.price_names ?? [];
+    const prices: number[] = raw.Prices ?? raw.prices ?? [];
+
+    const homeIdx = priceNames.findIndex((n: string) => n === "part1");
+    const drawIdx = priceNames.findIndex((n: string) => n === "draw");
+    const awayIdx = priceNames.findIndex((n: string) => n === "part2");
 
     if (homeIdx === -1) return;
 
