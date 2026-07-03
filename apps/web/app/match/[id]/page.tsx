@@ -15,6 +15,7 @@ import MomentumCard from "../../components/match/MomentumCard";
 import WhatToWatchCard from "@/app/components/match/WhatToWatchCard";
 import WinProbabilityCard from "@/app/components/match/WinProbabilityCard";
 import TacticalBreakdownCard from "@/app/components/match/TacticalBreakdownCard";
+import LiveRefresher from '../../components/match/LiveRefresher'
 export const revalidate = 0
 
 interface MatchInsight {
@@ -91,7 +92,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
   return (
     <main className="min-h-screen text-white" style={{ background: '#0a0f1e' }}>
       <Navbar />
-
+<LiveRefresher matchId={match.fixture_id} />
       <div className="max-w-6xl mx-auto px-4 py-8">
 
         {/* ============ MATCH HEADER — FULL WIDTH ============ */}
