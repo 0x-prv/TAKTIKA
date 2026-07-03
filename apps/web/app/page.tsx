@@ -21,7 +21,7 @@ export default async function Home() {
 
   const liveMatches = matches.filter(m => m.status === 'inprogress')
   const upcomingMatches = matches.filter(m => m.status === 'prematch')
-  const finishedMatches = matches.filter(m => m.status === 'finished')
+  const finishedMatches = matches.filter(m => m.status === 'finished').reverse().slice(0, 3)
   const featuredMatch = liveMatches[0] || upcomingMatches[0]
 const prediction = featuredMatch ? await getMatchPrediction(featuredMatch) : null
 
