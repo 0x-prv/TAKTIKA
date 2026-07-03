@@ -11,9 +11,9 @@ export default function MomentumCard({
   status,
   momentum,
 }: MomentumCardProps) {
-  const homeMomentum = momentum ?? 50
-  const awayMomentum = 100 - homeMomentum
   const isCalculating = momentum == null
+  const homeMomentum = momentum
+  const awayMomentum = momentum != null ? 100 - momentum : null
 
   return (
     <section
@@ -40,17 +40,21 @@ export default function MomentumCard({
       <div className="mb-6">
         <div className="flex justify-between mb-2">
           <span>{homeTeam}</span>
-          <span className="font-bold">{homeMomentum}%</span>
+          <span className="font-bold" style={{ color: homeMomentum == null ? '#4b5563' : undefined }}>
+            {homeMomentum == null ? '—' : `${homeMomentum}%`}
+          </span>
         </div>
 
         <div className="h-3 rounded-full bg-zinc-800 overflow-hidden">
-          <div
-            className="h-full rounded-full transition-all duration-700"
-            style={{
-              width: `${homeMomentum}%`,
-              background: "#F59E0B",
-            }}
-          />
+          {homeMomentum != null && (
+            <div
+              className="h-full rounded-full transition-all duration-700"
+              style={{
+                width: `${homeMomentum}%`,
+                background: "#F59E0B",
+              }}
+            />
+          )}
         </div>
       </div>
 
@@ -58,23 +62,27 @@ export default function MomentumCard({
       <div>
         <div className="flex justify-between mb-2">
           <span>{awayTeam}</span>
-          <span className="font-bold">{awayMomentum}%</span>
+          <span className="font-bold" style={{ color: awayMomentum == null ? '#4b5563' : undefined }}>
+            {awayMomentum == null ? '—' : `${awayMomentum}%`}
+          </span>
         </div>
 
         <div className="h-3 rounded-full bg-zinc-800 overflow-hidden">
-          <div
-            className="h-full rounded-full transition-all duration-700"
-            style={{
-              width: `${awayMomentum}%`,
-              background: "#3B82F6",
-            }}
-          />
+          {awayMomentum != null && (
+            <div
+              className="h-full rounded-full transition-all duration-700"
+              style={{
+                width: `${awayMomentum}%`,
+                background: "#3B82F6",
+              }}
+            />
+          )}
         </div>
       </div>
 
       <div className="mt-6 text-sm text-zinc-400 leading-7">
         {isCalculating
-          ? "Calculating momentum from live match events..."
+          ? "Waiting for AI analysis..."
           : "Momentum estimates are generated from live match events, attacking pressure, and game flow."}
       </div>
     </section>

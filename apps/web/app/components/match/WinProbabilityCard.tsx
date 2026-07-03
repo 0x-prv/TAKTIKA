@@ -17,33 +17,31 @@ export default function WinProbabilityCard({
 }: WinProbabilityCardProps) {
   const isCalculating = home == null || draw == null || away == null
 
-  const probabilities = {
-    home: home ?? 33,
-    draw: draw ?? 34,
-    away: away ?? 33,
-  }
-
   const Row = ({
     label,
     value,
   }: {
     label: string
-    value: number
+    value: number | null
   }) => (
     <div className="mb-5">
       <div className="flex justify-between mb-2">
         <span className="text-sm font-medium">{label}</span>
-        <span className="font-bold">{value}%</span>
+        <span className="font-bold" style={{ color: value == null ? '#4b5563' : undefined }}>
+          {value == null ? '—' : `${value}%`}
+        </span>
       </div>
 
       <div className="h-3 rounded-full bg-zinc-800 overflow-hidden">
-        <div
-          className="h-full rounded-full transition-all duration-700"
-          style={{
-            width: `${value}%`,
-            background: "linear-gradient(90deg,#F59E0B,#FBBF24)",
-          }}
-        />
+        {value != null && (
+          <div
+            className="h-full rounded-full transition-all duration-700"
+            style={{
+              width: `${value}%`,
+              background: "linear-gradient(90deg,#F59E0B,#FBBF24)",
+            }}
+          />
+        )}
       </div>
     </div>
   )
@@ -69,24 +67,13 @@ export default function WinProbabilityCard({
         </span>
       </div>
 
-      <Row
-        label={homeTeam}
-        value={probabilities.home}
-      />
-
-      <Row
-        label="Draw"
-        value={probabilities.draw}
-      />
-
-      <Row
-        label={awayTeam}
-        value={probabilities.away}
-      />
+      <Row label={homeTeam} value={home ?? null} />
+      <Row label="Draw" value={draw ?? null} />
+      <Row label={awayTeam} value={away ?? null} />
 
       <p className="text-sm text-zinc-400 leading-7 mt-2">
         {isCalculating
-          ? "Calculating win probability from live odds..."
+          ? "Waiting for AI analysis..."
           : "Updated dynamically as match events unfold."}
       </p>
     </section>

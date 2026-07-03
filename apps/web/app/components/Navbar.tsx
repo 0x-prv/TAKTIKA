@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import WalletBadge from './WalletBadge'
 
 export default function Navbar() {
   return (
@@ -23,6 +24,7 @@ export default function Navbar() {
           <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ background: '#F59E0B' }}></span>
           World Cup 2026
         </span>
+        <WalletBadge />
       </div>
     </div>
   )
