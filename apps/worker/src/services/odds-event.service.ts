@@ -1,5 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { getCommentary } from "../lib/groq";
+import { generateAndSaveInsights } from "./insights.service";
 
 export async function processOddsEvent(raw: any) {
   try {
@@ -25,6 +26,18 @@ export async function processOddsEvent(raw: any) {
     const oddsDraw = prices[drawIdx] / 1000;
     const oddsAway = prices[awayIdx] / 1000;
 
+    // Guard: huwag i-proceed kung invalid/NaN ang kahit isa sa odds
+    // (dati, NaN ang nakaka-corrupt sa current_odds_home dahil JSON
+    // serializes NaN as null, na nagiging fallback trigger sa insights)
+    if (
+      !Number.isFinite(oddsHome) ||
+      !Number.isFinite(oddsDraw) ||
+      !Number.isFinite(oddsAway)
+    ) {
+      console.warn(`⚠️ [${fixtureId}] Skipped odds update — invalid/NaN price detected`);
+      return;
+    }
+
     const { data: match } = await supabase
       .from("matches")
       .select("current_odds_home, current_odds_draw, current_odds_away, home_team, away_team, home_score, away_score, minute")
@@ -45,6 +58,18 @@ export async function processOddsEvent(raw: any) {
       current_odds_away: oddsAway,
       updated_at: new Date().toISOString(),
     }).eq("fixture_id", fixtureId);
+
+    // I-refresh ang momentum/win-probability gamit ang bagong odds,
+    // hindi lang sa goals/kickoff — dati kasi dito nadadapa: nananatiling
+    // naka-freeze ang insights kung walang bagong goal event.
+    generateAndSaveInsights({
+      fixtureId,
+      homeTeam: match.home_team,
+      awayTeam: match.away_team,
+      minute: match.minute,
+      homeScore: match.home_score,
+      awayScore: match.away_score,
+    });
 
     if (shift >= 0.2) {
       const { data: insertedEvent } = await supabase.from("match_events").insert({
