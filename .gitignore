@@ -17,6 +17,3 @@ node_modules/
 
 # Secrets
 apps/worker/keypair.json
-node_modules
-node_modules
-node_modules

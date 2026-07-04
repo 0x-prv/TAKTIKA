@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 export async function POST(req: NextRequest) {
-  const { homeTeam, awayTeam, homeScore, awayScore, events } = await req.json()
+  try {
+    const body = await req.json()
+    const { homeTeam, awayTeam, homeScore, awayScore, events } = body
 
-  const eventSummary = events.length > 0
-    ? events.map((e: any) => `- ${e.event_type}: ${e.description}`).join('\n')
-    : 'No recorded events.'
+    // Safe default kung walang events field o hindi array — hindi na mag-crash
+    const safeEvents = Array.isArray(events) ? events : []
 
-  const prompt = `You are TAKTIKA, an elite AI football analyst. Write a sharp post-match debrief for this World Cup 2026 match.
+    const eventSummary = safeEvents.length > 0
+      ? safeEvents.map((e: any) => `- ${e.event_type}: ${e.description}`).join('\n')
+      : 'No recorded events.'
+
+    const prompt = `You are TAKTIKA, an elite AI football analyst. Write a sharp post-match debrief for this World Cup 2026 match.
 
 Match: ${homeTeam} ${homeScore} - ${awayScore} ${awayTeam}
 
@@ -26,7 +31,6 @@ Format as JSON:
 
 Be bold, analytical, concise.`
 
-  try {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -42,12 +46,24 @@ Be bold, analytical, concise.`
     })
 
     const data = await res.json()
-    const content = data.choices[0].message.content
+
+    if (!res.ok) {
+      console.error('❌ Groq API error (debrief):', res.status, data)
+      return NextResponse.json({ error: 'Failed to generate debrief' }, { status: 502 })
+    }
+
+    const content = data.choices?.[0]?.message?.content
+    if (!content) {
+      console.error('❌ Groq response missing content (debrief):', data)
+      return NextResponse.json({ error: 'Failed to generate debrief' }, { status: 502 })
+    }
+
     const clean = content.replace(/```json|```/g, '').trim()
     const debrief = JSON.parse(clean)
 
     return NextResponse.json({ debrief })
   } catch (err) {
+    console.error('❌ debrief route error:', err)
     return NextResponse.json({ error: 'Failed to generate debrief' }, { status: 500 })
   }
 }

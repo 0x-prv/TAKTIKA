@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 export async function POST(req: NextRequest) {
-  const { homeTeam, awayTeam } = await req.json()
+  try {
+    const { homeTeam, awayTeam } = await req.json()
 
-  const prompt = `You are TAKTIKA, an elite AI football tactician. Give a sharp, pundit-style pre-match analysis for ${homeTeam} vs ${awayTeam} in the 2026 FIFA World Cup.
+    const prompt = `You are TAKTIKA, an elite AI football tactician. Give a sharp, pundit-style pre-match analysis for ${homeTeam} vs ${awayTeam} in the 2026 FIFA World Cup.
 
 Format your response as JSON with exactly these fields:
 {
@@ -17,7 +18,6 @@ Format your response as JSON with exactly these fields:
 
 Be direct, analytical, and confident. No fluff.`
 
-  try {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -33,7 +33,17 @@ Be direct, analytical, and confident. No fluff.`
     })
 
     const data = await res.json()
-    const content = data.choices[0].message.content
+
+    if (!res.ok) {
+      console.error('❌ Groq API error (analysis):', res.status, data)
+      return NextResponse.json({ error: 'Failed to generate analysis' }, { status: 502 })
+    }
+
+    const content = data.choices?.[0]?.message?.content
+    if (!content) {
+      console.error('❌ Groq response missing content (analysis):', data)
+      return NextResponse.json({ error: 'Failed to generate analysis' }, { status: 502 })
+    }
 
     // Strip markdown if present
     const clean = content.replace(/```json|```/g, '').trim()
@@ -41,6 +51,7 @@ Be direct, analytical, and confident. No fluff.`
 
     return NextResponse.json({ analysis })
   } catch (err) {
+    console.error('❌ analysis route error:', err)
     return NextResponse.json({ error: 'Failed to generate analysis' }, { status: 500 })
   }
 }

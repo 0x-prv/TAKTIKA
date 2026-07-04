@@ -9,7 +9,9 @@ const sb = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 )
 
-async function getTxLineHeaders() {
+type TxLineHeaders = Record<string, string>
+
+async function fetchTxLineHeaders(): Promise<TxLineHeaders> {
   const authRes = await fetch(`${TXLINE_BASE}/auth/guest/start`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -24,8 +26,7 @@ async function getTxLineHeaders() {
   }
 }
 
-async function getFixtures() {
-  const headers = await getTxLineHeaders()
+async function getFixtures(headers: TxLineHeaders) {
   const res = await fetch(`${TXLINE_BASE}/api/fixtures/snapshot`, { headers })
   console.log('📦 Fixtures status:', res.status)
   const data = await res.json()
@@ -33,14 +34,12 @@ async function getFixtures() {
   return data
 }
 
-async function getOdds(fixtureId: string) {
-  const headers = await getTxLineHeaders()
+async function getOdds(fixtureId: string, headers: TxLineHeaders) {
   const res = await fetch(`${TXLINE_BASE}/api/odds/snapshot/${fixtureId}`, { headers })
   return res.json()
 }
 
-async function getScores(fixtureId: string) {
-  const headers = await getTxLineHeaders()
+async function getScores(fixtureId: string, headers: TxLineHeaders) {
   const res = await fetch(`${TXLINE_BASE}/api/scores/snapshot/${fixtureId}`, { headers })
   return res.json()
 }
@@ -85,6 +84,10 @@ export async function POST(req: NextRequest) {
   let dataContext = ''
 
   try {
+    // Isang beses lang tatawag ng TxLine auth — ibabahagi na lang ito
+    // sa lahat ng getFixtures/getOdds/getScores calls sa loob ng request na 'to.
+    const txLineHeaders = await fetchTxLineHeaders()
+
     if (intent === 'live') {
       // Query Supabase first for actual live status
       const { data: liveMatches } = await sb
@@ -97,7 +100,7 @@ export async function POST(req: NextRequest) {
       if (liveMatches && liveMatches.length > 0) {
         // Get TxLINE scores for each live match
         const scoresData = await Promise.all(
-          liveMatches.slice(0, 3).map((m: any) => getScores(String(m.fixture_id)))
+          liveMatches.slice(0, 3).map((m: any) => getScores(String(m.fixture_id), txLineHeaders))
         )
         dataContext = `Currently LIVE matches:
 ${liveMatches.map((m: any) => `• ${m.home_team} ${m.home_score ?? 0}-${m.away_score ?? 0} ${m.away_team} | Minute: ${m.minute ?? '?'}'`).join('\n')}
@@ -105,7 +108,7 @@ ${liveMatches.map((m: any) => `• ${m.home_team} ${m.home_score ?? 0}-${m.away_
 Detailed TxLINE scores data: ${JSON.stringify(scoresData).slice(0, 1000)}`
       } else {
         // No live matches — show upcoming
-        const fixtures = await getFixtures()
+        const fixtures = await getFixtures(txLineHeaders)
         const { upcoming } = classifyFixtures(fixtures)
         const next = upcoming.sort((a: any, b: any) => a.StartTime - b.StartTime).slice(0, 3)
         dataContext = `No live matches right now. Next upcoming matches:
@@ -113,7 +116,7 @@ ${next.map((f: any) => `• ${f.Participant1} vs ${f.Participant2} — ${new Dat
       }
 
     } else if (intent === 'schedule') {
-      const fixtures = await getFixtures()
+      const fixtures = await getFixtures(txLineHeaders)
       const { upcoming } = classifyFixtures(fixtures)
       const sorted = upcoming.sort((a: any, b: any) => a.StartTime - b.StartTime).slice(0, 5)
 
@@ -132,7 +135,7 @@ TxLINE data: ${sorted.map((f: any) => `• ${f.Participant1} vs ${f.Participant2
 ${prematchMatches && prematchMatches.length > 0 ? `\nSupabase confirmed upcoming:\n${prematchMatches.map((m: any) => `• ${m.home_team} vs ${m.away_team} — ${m.start_time}`).join('\n')}` : ''}`
 
     } else if (intent === 'odds') {
-      const fixtures = await getFixtures()
+      const fixtures = await getFixtures(txLineHeaders)
       const teamName = extractTeamName(message, fixtures)
       let targetFixtures = fixtures?.slice(0, 3) || []
 
@@ -150,7 +153,7 @@ ${prematchMatches && prematchMatches.length > 0 ? `\nSupabase confirmed upcoming
         .limit(5)
 
       const oddsData = await Promise.all(
-        targetFixtures.map((f: any) => getOdds(String(f.FixtureId)))
+        targetFixtures.map((f: any) => getOdds(String(f.FixtureId), txLineHeaders))
       )
 
       dataContext = `Odds data:
@@ -158,7 +161,7 @@ TxLINE odds: ${JSON.stringify(oddsData).slice(0, 800)}
 ${dbMatches && dbMatches.length > 0 ? `\nCurrent odds from our database:\n${dbMatches.map((m: any) => `• ${m.home_team} vs ${m.away_team}: Home ${m.current_odds_home} | Draw ${m.current_odds_draw} | Away ${m.current_odds_away}`).join('\n')}` : ''}`
 
     } else if (intent === 'events' || intent === 'summary') {
-      const fixtures = await getFixtures()
+      const fixtures = await getFixtures(txLineHeaders)
       const teamName = extractTeamName(message, fixtures)
 
       // Check Supabase for recent events
@@ -188,7 +191,7 @@ ${dbMatches && dbMatches.length > 0 ? `\nCurrent odds from our database:\n${dbMa
       const { data: recentEvents } = await eventsQuery
       const scores = teamName ? await getScores(String(fixtures?.find((f: any) =>
         f.Participant1 === teamName || f.Participant2 === teamName
-      )?.FixtureId ?? '')) : null
+      )?.FixtureId ?? ''), txLineHeaders) : null
 
       dataContext = `Recent match events:
 ${recentEvents?.map((e: any) => `• ${e.event_type.toUpperCase()} — ${e.description} ${e.ai_commentary ? `(AI: ${e.ai_commentary})` : ''}`).join('\n') ?? 'No recent events'}

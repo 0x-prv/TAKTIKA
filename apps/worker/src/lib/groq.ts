@@ -49,6 +49,27 @@ async function callGroq(systemPrompt: string, userPrompt: string, maxTokens: num
     return "";
   }
 }
+export async function generateConfidence(match: MatchContextInput): Promise<number> {
+  const prompt = `Match: ${match.homeTeam} ${match.homeScore}-${match.awayScore} ${match.awayTeam}
+Minute: ${match.minute}'
+
+Based on the scoreline, the score gap, and the match minute, how confident are you in your read of this match's current state and likely direction? Respond with ONLY a single whole number between 50 and 98 representing your confidence percentage. No words, no % sign, no explanation — just the number.`;
+
+  const result = await callGroq(
+    "You are TAKTIKA, an AI football analyst. Respond with ONLY a whole number, nothing else — no words, no symbols.",
+    prompt,
+    10
+  );
+
+  const parsed = parseInt(result.replace(/[^0-9]/g, ""), 10);
+
+  // Kung mag-fail ang AI call o hindi valid/makatwiran ang sagot, gamitin ang dating formula bilang fallback
+  if (isNaN(parsed) || parsed < 0 || parsed > 100) {
+    return calculateConfidence(match);
+  }
+
+  return Math.min(98, Math.max(50, parsed));
+}
 
 export async function getCommentary(event: CommentaryEvent): Promise<string> {
   const prompt = `Match: ${event.homeTeam} vs ${event.awayTeam}
@@ -110,6 +131,7 @@ List exactly 3 short, specific things a fan should watch for in the next 10-15 m
   if (!raw) {
     return ["Waiting for AI..."];
   }
+  
 
   const lines = raw
     .split("\n")

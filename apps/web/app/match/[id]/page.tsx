@@ -77,11 +77,17 @@ async function getInsights(fixtureId: number): Promise<MatchInsight | null> {
 }
 
 export default async function MatchPage({ params }: { params: { id: string } }) {
-  const match = await getMatch(params.id)
+  const fixtureId = Number(params.id)
+
+  const [match, events, votes, insight] = await Promise.all([
+    getMatch(params.id),
+    getEvents(params.id),
+    getVoteCounts(fixtureId),
+    getInsights(fixtureId),
+  ])
+
   if (!match) notFound()
-  const events = await getEvents(params.id)
-  const votes = await getVoteCounts(match.fixture_id)
-  const insight = await getInsights(match.fixture_id)
+
   const isLive = match.status === 'inprogress'
 
   const total = votes.total || 1
