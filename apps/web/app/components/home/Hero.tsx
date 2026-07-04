@@ -55,6 +55,9 @@ export default function Hero({ match, prediction }: HeroProps) {
             <p className="text-sm uppercase tracking-[0.3em] text-slate-400">
               FIFA WORLD CUP 2026
             </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Real-time scores, odds, and match events powered by <span className="text-amber-400/80 font-medium">TxLine</span>.
+            </p>
 
             <h2 className={`mt-3 text-4xl font-black leading-tight ${homeWon ? "text-white" : isFinished ? "text-white/50" : "text-white"}`}>
               {match.home_team}

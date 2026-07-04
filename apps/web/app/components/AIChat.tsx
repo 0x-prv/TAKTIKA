@@ -26,7 +26,7 @@ export default function AIChat() {
     if (open && messages.length === 0) {
       setMessages([{
         role: 'assistant',
-        content: "Hello! I'm TAKTIKA AI 👋 I have live access to World Cup 2026 data. Ask me about scores, schedules, odds, or anything about the tournament!"
+      content: "Hello! I'm TAKTIKA AI 👋 I provide real-time World Cup 2026 insights powered by TxLine's live data stream. Ask me about live scores, fixtures, betting odds, match momentum, or tournament statistics."
       }])
     }
     if (open) {

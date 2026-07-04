@@ -40,11 +40,18 @@ const prediction = featuredMatch ? await getMatchPrediction(featuredMatch) : nul
               <p className="text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>Fan Intelligence for the World Cup</p>
             </div>
           </div>
-          <div className="flex items-center gap-5">
+  <div className="flex items-center gap-5">
             <Link href="/leaderboard" className="text-xs font-medium hover:text-white transition flex items-center gap-1.5"
               style={{ color: 'rgba(255,255,255,0.4)' }}>
               🏆 <span>Leaderboard</span>
             </Link>
+            <div className="hidden sm:flex items-center gap-1.5 rounded-full border px-3 py-1"
+              style={{ borderColor: 'rgba(245,158,11,0.25)', background: 'rgba(245,158,11,0.08)' }}>
+              <span className="text-xs">⚡</span>
+              <span className="text-xs font-semibold" style={{ color: '#F59E0B' }}>Live Data</span>
+              <span className="text-xs" style={{ color: 'rgba(255,255,255,0.25)' }}>•</span>
+              <span className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.5)' }}>Powered by TxLine</span>
+            </div>
             <div className="flex items-center gap-2">
               <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: '#F59E0B' }}></div>
               <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.3)' }}>
@@ -107,8 +114,16 @@ const prediction = featuredMatch ? await getMatchPrediction(featuredMatch) : nul
           </section>
         )}
 
-      </div>
-            <AIChat />
+     </div>
+
+      <footer className="border-t px-6 py-6 text-center" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+        <p className="text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>
+          Live sports data powered by <span className="font-semibold" style={{ color: 'rgba(245,158,11,0.8)' }}>TxLine</span>.
+          {' '}AI analysis by <span className="font-semibold text-white/60">TAKTIKA</span>.
+        </p>
+      </footer>
+
+      <AIChat />
     </main>
   )
 }
