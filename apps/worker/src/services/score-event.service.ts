@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { getCommentary } from "../lib/groq";
 import { generateAndSaveInsights } from "./insights.service";
+import { logAgentEvent, AgentActionType } from "../lib/agentLog";
 
 export async function processScoreEvent(raw: any) {
   try {
@@ -76,6 +77,23 @@ export async function processScoreEvent(raw: any) {
 
     console.log(`⚽ [${fixtureId}] ${homeTeam} ${homeScore}-${awayScore} ${awayTeam} (${minute}') [${eventType}] status=${newStatus}`);
 
+    const eventActionType: AgentActionType =
+      eventType === "goal" ? "goal_detected" :
+      (eventType === "yellow_card" || eventType === "red_card") ? "card_detected" :
+      "score_event";
+
+    logAgentEvent({
+      actionType: eventActionType,
+      title: eventType === "goal"
+        ? `Goal detected: ${homeTeam} ${homeScore}-${awayScore} ${awayTeam}`
+        : `${eventType.replace('_', ' ')} — ${homeTeam} vs ${awayTeam} (${minute}')`,
+      detail: statusChanged
+        ? `Match status changed: ${prevStatus} → ${newStatus}. Triggering insight regeneration.`
+        : `Score/state update processed at minute ${minute}.`,
+      status: eventType === "goal" ? "success" : eventType === "red_card" ? "warning" : "info",
+      fixtureId,
+    });
+
     const { error: matchUpsertError } = await supabase.from("matches").upsert({
       fixture_id: fixtureId,
       home_score: homeScore,
@@ -139,6 +157,13 @@ export async function processScoreEvent(raw: any) {
             .update({ ai_commentary: commentary })
             .eq("id", insertedEvent.id);
           console.log(`🤖 Commentary saved for event ${insertedEvent.id}`);
+          logAgentEvent({
+            actionType: "commentary_generated",
+            title: `AI commentary generated for ${homeTeam} vs ${awayTeam}`,
+            detail: commentary,
+            status: "success",
+            fixtureId,
+          });
         }
       });
     }

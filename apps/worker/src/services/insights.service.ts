@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { generateMatchStory, generateWatchNext, generateTacticalBreakdown, generateRecommendation, generateConfidence } from "../lib/groq";
 import { calculateWinProbability } from "../lib/probability";
+import { logAgentEvent } from "../lib/agentLog";
 
 interface MatchForInsights {
   fixtureId: number;
@@ -21,9 +22,24 @@ export async function generateAndSaveInsights(match: MatchForInsights) {
 
     if (now - last < DEBOUNCE_MS) {
       console.log(`⏭️ Skipping insights for fixture ${match.fixtureId} (debounced)`);
+      logAgentEvent({
+        actionType: "insight_debounced",
+        title: `Skipped insight regeneration for ${match.homeTeam} vs ${match.awayTeam}`,
+        detail: `Last generation was ${Math.round((now - last) / 1000)}s ago — debouncing to avoid redundant AI calls (${DEBOUNCE_MS / 1000}s window).`,
+        status: "info",
+        fixtureId: match.fixtureId,
+      });
       return;
     }
     lastGeneratedAt.set(match.fixtureId, now);
+
+    logAgentEvent({
+      actionType: "insight_generation_start",
+      title: `Generating fresh insights for ${match.homeTeam} vs ${match.awayTeam}`,
+      detail: `Running 5 parallel AI analyses: match story, watch-next, tactical breakdown, recommendation, confidence.`,
+      status: "info",
+      fixtureId: match.fixtureId,
+    });
 
     // Single query — kunin lang ang odds columns na kailangan
     const { data: oddsRow } = await supabase
@@ -109,7 +125,22 @@ export async function generateAndSaveInsights(match: MatchForInsights) {
     console.log(
       `🧠 Insights saved for fixture ${match.fixtureId} (story: ${!!story}, watchNext: ${watchNext.length}, tactical: ${!!tactical}, momentum: ${homeMomentum}/${awayMomentum}, win%: ${winProb.homeWin}/${winProb.draw}/${winProb.awayWin})`
     );
+
+    logAgentEvent({
+      actionType: "insight_generation_complete",
+      title: `Insights updated for ${match.homeTeam} vs ${match.awayTeam}`,
+      detail: `Win probability ${winProb.homeWin}/${winProb.draw}/${winProb.awayWin}% · Momentum ${homeMomentum}/${awayMomentum} · Confidence ${confidence}%.`,
+      status: "success",
+      fixtureId: match.fixtureId,
+    });
   } catch (err) {
     console.error("generateAndSaveInsights error:", err);
+    logAgentEvent({
+      actionType: "insight_generation_complete",
+      title: `Insight generation failed for ${match.homeTeam} vs ${match.awayTeam}`,
+      detail: err instanceof Error ? err.message : String(err),
+      status: "error",
+      fixtureId: match.fixtureId,
+    });
   }
 }

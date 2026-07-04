@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { getCommentary } from "../lib/groq";
 import { generateAndSaveInsights } from "./insights.service";
+import { logAgentEvent } from "../lib/agentLog";
 
 export async function processOddsEvent(raw: any) {
   try {
@@ -51,6 +52,14 @@ export async function processOddsEvent(raw: any) {
     if (shift < 0.1) return;
 
     console.log(`📊 [${fixtureId}] Odds shift: ${match.home_team} ${prevHome} → ${oddsHome}`);
+
+    logAgentEvent({
+      actionType: "odds_shift",
+      title: `Odds shift detected: ${match.home_team} vs ${match.away_team}`,
+      detail: `Home odds moved ${prevHome.toFixed(2)} → ${oddsHome.toFixed(2)} (Δ${shift.toFixed(2)}). Regenerating win probability and momentum.`,
+      status: shift >= 0.2 ? "warning" : "info",
+      fixtureId,
+    });
 
     await supabase.from("matches").update({
       current_odds_home: oddsHome,

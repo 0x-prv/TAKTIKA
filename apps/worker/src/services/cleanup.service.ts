@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { logAgentEvent } from "../lib/agentLog";
 
 export async function autoStatusCleanup() {
   try {
@@ -21,6 +22,12 @@ export async function autoStatusCleanup() {
           .eq('fixture_id', match.fixture_id)
         console.log(`✅ Marked finished: ${match.home_team} vs ${match.away_team}`)
       }
+      logAgentEvent({
+        actionType: "status_cleanup",
+        title: `Marked ${staleMatches.length} stale match(es) as finished`,
+        detail: staleMatches.map(m => `${m.home_team} vs ${m.away_team}`).join(", "),
+        status: "warning",
+      })
     }
 
     const twoDaysAgo = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000)
@@ -43,6 +50,12 @@ export async function autoStatusCleanup() {
           .eq('fixture_id', match.fixture_id)
         console.log(`🗑️ Archived: ${match.home_team} vs ${match.away_team}`)
       }
+      logAgentEvent({
+        actionType: "match_archived",
+        title: `Archived ${oldMatches.length} old match(es)`,
+        detail: oldMatches.map(m => `${m.home_team} vs ${m.away_team}`).join(", "),
+        status: "info",
+      })
     }
 
     console.log('✅ Auto-status cleanup done')
