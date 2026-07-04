@@ -35,3 +35,28 @@ export type MatchEvent = {
   ai_commentary: string | null
   created_at: string
 }
+
+export type AgentEvent = {
+  id: string
+  fixture_id: number | null
+  action_type:
+    | 'stream_connected'
+    | 'stream_reconnecting'
+    | 'stream_error'
+    | 'fixtures_sync_start'
+    | 'fixtures_sync_complete'
+    | 'status_cleanup'
+    | 'match_archived'
+    | 'score_event'
+    | 'goal_detected'
+    | 'card_detected'
+    | 'odds_shift'
+    | 'insight_generation_start'
+    | 'insight_generation_complete'
+    | 'insight_debounced'
+    | 'commentary_generated'
+  title: string
+  detail: string | null
+  status: 'info' | 'success' | 'warning' | 'error'
+  created_at: string
+}

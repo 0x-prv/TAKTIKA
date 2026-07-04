@@ -17,6 +17,13 @@ export default function Navbar() {
         </div>
       </Link>
       <div className="flex items-center gap-6">
+        <Link href="/agent" className="text-xs text-zinc-500 hover:text-white transition uppercase tracking-widest flex items-center gap-1.5">
+          <span className="relative flex h-1.5 w-1.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ background: '#10B981' }}></span>
+            <span className="relative inline-flex rounded-full h-1.5 w-1.5" style={{ background: '#10B981' }}></span>
+          </span>
+          Agent
+        </Link>
         <Link href="/leaderboard" className="text-xs text-zinc-500 hover:text-white transition uppercase tracking-widest">
           Leaderboard
         </Link>

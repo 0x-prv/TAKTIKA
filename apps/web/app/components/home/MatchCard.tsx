@@ -6,7 +6,6 @@ import { clsx } from 'clsx'
 import { getFlagUrl } from '../../lib/flags'
 import CountdownTimer from '../CountdownTimer'
 
-
 function getOddsPrediction(match: Match): { label: string; confidence: string } | null {
   const h = match.current_odds_home
   const d = match.current_odds_draw
