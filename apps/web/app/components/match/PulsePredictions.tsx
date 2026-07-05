@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
+import { useWalletAuth } from '../../../hooks/useWalletAuth'
 
 type VoteOption = 'home' | 'draw' | 'away'
 
@@ -41,6 +42,10 @@ export default function PulsePredictions({
   homeTeam: string
   awayTeam: string
 }) {
+  const { status: authStatus, errorMessage: authError, connectAndAuthenticate } = useWalletAuth()
+  const [walletAddress, setWalletAddress] = useState<string | null>(null)
+  const [checkingAuth, setCheckingAuth] = useState(true)
+
   const [voted, setVoted] = useState<VoteOption | null>(null)
   const [counts, setCounts] = useState<VoteCounts>({ home: 0, draw: 0, away: 0, total: 0 })
   const [loading, setLoading] = useState(true)
@@ -49,6 +54,32 @@ export default function PulsePredictions({
   const [nicknameInput, setNicknameInput] = useState('')
   const [showNicknameInput, setShowNicknameInput] = useState(false)
   const [pendingVote, setPendingVote] = useState<VoteOption | null>(null)
+
+  async function refreshAuth() {
+    try {
+      const res = await fetch('/api/auth/me')
+      if (res.ok) {
+        const data = await res.json()
+        setWalletAddress(data.walletAddress)
+      } else {
+        setWalletAddress(null)
+      }
+    } finally {
+      setCheckingAuth(false)
+    }
+  }
+
+  useEffect(() => {
+    refreshAuth()
+  }, [])
+
+  // Kapag natapos na ang connect+sign+verify flow, i-refresh ang auth state
+  // para makuha ang totoong wallet address bago magpatuloy sa vote.
+  useEffect(() => {
+    if (authStatus === 'success') {
+      refreshAuth()
+    }
+  }, [authStatus])
 
   useEffect(() => {
     setNickname(getNickname())
@@ -97,6 +128,14 @@ export default function PulsePredictions({
 
   function handleVoteClick(option: VoteOption) {
     if (voted || voting) return
+
+    // Kailangan munang naka-connect ang wallet bago makapag-vote
+    if (!walletAddress) {
+      setPendingVote(option)
+      connectAndAuthenticate()
+      return
+    }
+
     const saved = getNickname()
     if (!saved) {
       setPendingVote(option)
@@ -105,6 +144,21 @@ export default function PulsePredictions({
       submitVote(option, saved)
     }
   }
+
+  // Kapag natapos ang wallet connect habang may pending vote, ituloy ang
+  // flow (nickname prompt kung wala pa, o direktang mag-submit)
+  useEffect(() => {
+    if (walletAddress && pendingVote && !showNicknameInput) {
+      const saved = getNickname()
+      if (!saved) {
+        setShowNicknameInput(true)
+      } else {
+        submitVote(pendingVote, saved)
+        setPendingVote(null)
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walletAddress])
 
   async function handleNicknameSubmit() {
     const name = nicknameInput.trim()
@@ -119,13 +173,14 @@ export default function PulsePredictions({
   }
 
   async function submitVote(option: VoteOption, name: string) {
+    if (!walletAddress) return
     setVoting(true)
     const { error } = await supabase.from('predictions').insert({
       fixture_id: fixtureId,
       session_id: getSessionId(),
       vote: option,
       nickname: name,
-      wallet_address: 'anonymous',
+      wallet_address: walletAddress,
       question: `Who wins ${homeTeam} vs ${awayTeam}?`,
       answer: option,
     })
@@ -148,6 +203,8 @@ export default function PulsePredictions({
     { key: 'away', label: awayTeam },
   ]
 
+  const isConnectingWallet = authStatus === 'connecting' || authStatus === 'signing' || authStatus === 'verifying'
+
   return (
     <div className="rounded-xl mb-6 overflow-hidden" style={{ border: '1px solid #1f1f1f' }}>
       {/* Header */}
@@ -163,10 +220,19 @@ export default function PulsePredictions({
       </div>
 
       <div className="px-5 py-4" style={{ background: '#0d0d0d' }}>
-        {loading ? (
+        {loading || checkingAuth ? (
           <div className="flex items-center gap-2">
             <div className="w-3 h-3 rounded-full border border-amber-500 border-t-transparent animate-spin"></div>
             <p className="text-xs text-zinc-600">Loading...</p>
+          </div>
+        ) : isConnectingWallet ? (
+          <div className="flex items-center gap-2 py-2">
+            <div className="w-3 h-3 rounded-full border border-amber-500 border-t-transparent animate-spin"></div>
+            <p className="text-xs text-zinc-500">
+              {authStatus === 'connecting' && 'Connecting to Phantom...'}
+              {authStatus === 'signing' && 'Waiting for signature...'}
+              {authStatus === 'verifying' && 'Verifying...'}
+            </p>
           </div>
         ) : showNicknameInput ? (
           <div>
@@ -235,7 +301,7 @@ export default function PulsePredictions({
                   <button
                     key={key}
                     onClick={() => handleVoteClick(key)}
-                    disabled={!!voted || voting}
+                    disabled={!!voted || voting || isConnectingWallet}
                     className="group relative rounded-xl overflow-hidden text-left transition-all duration-300"
                     style={{
                       border: isVoted ? '1px solid rgba(245,158,11,0.5)' : '1px solid #1f1f1f',
@@ -279,7 +345,24 @@ export default function PulsePredictions({
 
             {!voted && (
               <p className="text-xs text-center mt-3" style={{ color: 'rgba(255,255,255,0.15)' }}>
-                No signup needed · Free to play
+                {walletAddress ? 'Free to play · Powered by TxLINE' : '👻 Connect your wallet to vote'}
+              </p>
+            )}
+
+            {authStatus === 'error' && authError && (
+              <p
+                className="text-xs mt-3 px-3 py-2 rounded-lg text-center"
+                style={{ background: 'rgba(239,68,68,0.08)', color: '#EF4444', border: '1px solid rgba(239,68,68,0.2)' }}
+              >
+                {authError}
+                {authError.includes('not installed') && (
+                  <>
+                    {' '}
+                    <a href="https://phantom.app/" target="_blank" rel="noopener noreferrer" className="underline">
+                      Get Phantom →
+                    </a>
+                  </>
+                )}
               </p>
             )}
           </>

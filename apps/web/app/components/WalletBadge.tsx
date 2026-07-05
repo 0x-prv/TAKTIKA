@@ -34,14 +34,25 @@ export default function WalletBadge() {
     try {
       await disconnectPhantom()
       await fetch('/api/auth/logout', { method: 'POST' })
-      router.push('/auth')
       router.refresh()
     } finally {
       setDisconnecting(false)
     }
   }
 
-  if (loading || !walletAddress) return null
+  if (loading) return null
+
+  if (!walletAddress) {
+    return (
+      <button
+        onClick={() => router.push('/auth')}
+        className="text-xs font-bold px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5"
+        style={{ background: '#F59E0B', color: '#000' }}
+      >
+        👻 Connect Wallet
+      </button>
+    )
+  }
 
   return (
     <div className="flex items-center gap-2">

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
+import { useWalletAuth } from '../../hooks/useWalletAuth'
 
 type Message = {
   role: 'user' | 'assistant'
@@ -21,6 +22,34 @@ export default function AIChat() {
   const [loading, setLoading] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const { status: authStatus, errorMessage: authError, connectAndAuthenticate } = useWalletAuth()
+  const [walletAddress, setWalletAddress] = useState<string | null>(null)
+  const [checkingAuth, setCheckingAuth] = useState(true)
+
+  async function refreshAuth() {
+    try {
+      const res = await fetch('/api/auth/me')
+      if (res.ok) {
+        const data = await res.json()
+        setWalletAddress(data.walletAddress)
+      } else {
+        setWalletAddress(null)
+      }
+    } finally {
+      setCheckingAuth(false)
+    }
+  }
+
+  useEffect(() => {
+    refreshAuth()
+  }, [])
+
+  useEffect(() => {
+    if (authStatus === 'success') refreshAuth()
+  }, [authStatus])
+
+  const isConnectingWallet = authStatus === 'connecting' || authStatus === 'signing' || authStatus === 'verifying'
 
   useEffect(() => {
     if (open && messages.length === 0) {
@@ -187,8 +216,8 @@ export default function AIChat() {
             <div ref={bottomRef} />
           </div>
 
-          {/* Suggestions — show only at start */}
-          {messages.length === 1 && (
+          {/* Suggestions — show only at start, kapag naka-connect na */}
+          {messages.length === 1 && walletAddress && (
             <div className="px-4 pb-2 flex flex-wrap gap-1.5 shrink-0">
               {SUGGESTIONS.map(s => (
                 <button
@@ -207,37 +236,82 @@ export default function AIChat() {
             </div>
           )}
 
-          {/* Input */}
-          <div
-            className="px-3 py-3 flex gap-2 shrink-0"
-            style={{ borderTop: '1px solid #1f1f1f' }}
-          >
-            <input
-              ref={inputRef}
-              type="text"
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && sendMessage()}
-              placeholder="Ask anything about the World Cup..."
-              className="flex-1 rounded-xl px-3 py-2 text-xs text-white outline-none"
-              style={{
-                background: '#1a1a1a',
-                border: '1px solid #2a2a2a',
-              }}
-            />
-            <button
-              onClick={() => sendMessage()}
-              disabled={!input.trim() || loading}
-              className="rounded-xl px-3 py-2 text-xs font-bold transition-all"
-              style={{
-                background: !input.trim() || loading ? '#1a1a1a' : '#F59E0B',
-                color: !input.trim() || loading ? '#444' : '#000',
-                border: '1px solid #2a2a2a',
-              }}
+          {/* Input / Connect Wallet gate */}
+          {checkingAuth ? (
+            <div className="px-3 py-4 flex items-center justify-center shrink-0" style={{ borderTop: '1px solid #1f1f1f' }}>
+              <div className="w-3 h-3 rounded-full border border-amber-500 border-t-transparent animate-spin" />
+            </div>
+          ) : !walletAddress ? (
+            <div className="px-4 py-4 flex flex-col items-center gap-2 shrink-0" style={{ borderTop: '1px solid #1f1f1f' }}>
+              <p className="text-xs text-center" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                👻 Connect your Solana wallet to chat with TAKTIKA AI
+              </p>
+              <button
+                onClick={() => connectAndAuthenticate()}
+                disabled={isConnectingWallet}
+                className="w-full rounded-xl px-3 py-2.5 text-xs font-bold transition-all flex items-center justify-center gap-2"
+                style={{
+                  background: isConnectingWallet ? '#1a1a1a' : '#F59E0B',
+                  color: isConnectingWallet ? 'rgba(255,255,255,0.4)' : '#000',
+                }}
+              >
+                {isConnectingWallet ? (
+                  <>
+                    <span className="w-3 h-3 rounded-full border-2 animate-spin" style={{ borderColor: 'rgba(0,0,0,0.2)', borderTopColor: '#000' }} />
+                    {authStatus === 'connecting' && 'Connecting...'}
+                    {authStatus === 'signing' && 'Waiting for signature...'}
+                    {authStatus === 'verifying' && 'Verifying...'}
+                  </>
+                ) : (
+                  'Connect Phantom Wallet'
+                )}
+              </button>
+              {authStatus === 'error' && authError && (
+                <p className="text-xs text-center" style={{ color: '#EF4444' }}>
+                  {authError}
+                  {authError.includes('not installed') && (
+                    <>
+                      {' '}
+                      <a href="https://phantom.app/" target="_blank" rel="noopener noreferrer" className="underline">
+                        Get Phantom →
+                      </a>
+                    </>
+                  )}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div
+              className="px-3 py-3 flex gap-2 shrink-0"
+              style={{ borderTop: '1px solid #1f1f1f' }}
             >
-              Send
-            </button>
-          </div>
+              <input
+                ref={inputRef}
+                type="text"
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && sendMessage()}
+                placeholder="Ask anything about the World Cup..."
+                className="flex-1 rounded-xl px-3 py-2 text-xs text-white outline-none"
+                style={{
+                  background: '#1a1a1a',
+                  border: '1px solid #2a2a2a',
+                }}
+              />
+              <button
+                onClick={() => sendMessage()}
+                disabled={!input.trim() || loading}
+                className="rounded-xl px-3 py-2 text-xs font-bold transition-all"
+                style={{
+                  background: !input.trim() || loading ? '#1a1a1a' : '#F59E0B',
+                  color: !input.trim() || loading ? '#444' : '#000',
+                  border: '1px solid #2a2a2a',
+                }}
+              >
+                Send
+              </button>
+            </div>
+          )}
         </div>
       )}
     </>

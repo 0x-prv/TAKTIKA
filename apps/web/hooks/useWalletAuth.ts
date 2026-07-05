@@ -71,7 +71,6 @@ export function useWalletAuth(): UseWalletAuthReturn {
 
       setWalletAddress(pubKey)
       setStatus('success')
-      router.push('/')
       router.refresh()
     } catch (err) {
       setStatus('error')

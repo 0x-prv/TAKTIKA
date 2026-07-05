@@ -1,9 +1,21 @@
 'use client'
 
+import { useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { useWalletAuth } from '@/hooks/useWalletAuth'
 
 export default function AuthPage() {
+  const router = useRouter()
   const { status, errorMessage, connectAndAuthenticate } = useWalletAuth()
+
+  // Ang auth page ay standalone, walang ibang laman — kaya dito lang tayo
+  // mag-redirect pabalik sa homepage pagkatapos mag-success (sa ibang pages,
+  // mananatili lang ang user sa parehong page pagkatapos mag-connect).
+  useEffect(() => {
+    if (status === 'success') {
+      router.push('/')
+    }
+  }, [status, router])
 
   const isLoading = status === 'connecting' || status === 'signing' || status === 'verifying'
 
@@ -33,8 +45,11 @@ export default function AuthPage() {
         </div>
 
         <h1 className="text-2xl font-bold text-white mb-2">TAKTIKA</h1>
-        <p className="text-sm mb-10" style={{ color: 'rgba(255,255,255,0.4)' }}>
-          Fan Intelligence for the World Cup. Connect your Solana wallet to continue.
+        <p className="text-sm mb-2" style={{ color: 'rgba(255,255,255,0.4)' }}>
+          Connect your Solana wallet to vote on match predictions and chat with the AI assistant.
+        </p>
+        <p className="text-xs mb-10" style={{ color: 'rgba(255,255,255,0.25)' }}>
+          Browsing scores, insights, and the Agent Console is always free, no wallet needed.
         </p>
 
         {/* Connect button */}
