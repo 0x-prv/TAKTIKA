@@ -143,12 +143,7 @@ export default function AIChat() {
             style={{ background: 'rgba(245,158,11,0.08)', borderBottom: '1px solid #1f1f1f' }}
           >
             <div className="flex items-center gap-2">
-              <div
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-black font-black text-xs"
-                style={{ background: '#F59E0B' }}
-              >
-                T
-              </div>
+            <img src="/taktika-mark-tile.svg" alt="TAKTIKA" className="w-7 h-7 rounded-lg" />
               <div>
                 <p className="text-xs font-bold text-white leading-none">TAKTIKA AI</p>
                 <p className="text-xs leading-none mt-0.5" style={{ color: 'rgba(255,255,255,0.3)' }}>
