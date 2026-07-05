@@ -119,7 +119,7 @@ export default function AIChat() {
           </>
         ) : (
           <>
-            <span>⚡</span>
+            <img src="/taktika-mark-tile.svg" alt="TAKTIKA" className="w-7 h-7 rounded-lg" />
             <span>Ask TAKTIKA</span>
           </>
         )}
