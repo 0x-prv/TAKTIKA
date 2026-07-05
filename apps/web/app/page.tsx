@@ -32,10 +32,7 @@ const prediction = featuredMatch ? await getMatchPrediction(featuredMatch) : nul
       <div style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }} className="px-6 py-4">
         <div className="max-w-3xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center text-base font-black"
-              style={{ background: 'linear-gradient(135deg, #F59E0B, #D97706)' }}>
-              T
-            </div>
+           <img src="/taktika-mark-tile.svg" alt="TAKTIKA" className="w-9 h-9 rounded-xl" />
             <div>
               <h1 className="text-sm font-bold tracking-tight text-white">TAKTIKA</h1>
               <p className="text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>Fan Intelligence for the World Cup</p>
