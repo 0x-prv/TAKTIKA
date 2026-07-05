@@ -5,10 +5,7 @@ export default function Navbar() {
   return (
     <div style={{ borderBottom: '1px solid #1a1a1a' }} className="px-6 py-4 flex items-center justify-between">
       <Link href="/" className="flex items-center gap-2 group">
-        <div className="w-7 h-7 rounded-lg flex items-center justify-center text-black font-black text-sm"
-          style={{ background: '#F59E0B' }}>
-          T
-        </div>
+        <img src="/taktika-mark-tile.svg" alt="TAKTIKA" className="w-7 h-7 rounded-lg" />
         <div>
           <p className="text-sm font-bold text-white leading-none">TAKTIKA</p>
           <p className="text-xs leading-none mt-0.5" style={{ color: 'rgba(255,255,255,0.3)' }}>
@@ -31,6 +28,13 @@ export default function Navbar() {
           <span className="w-1.5 h-1.5 rounded-full inline-block" style={{ background: '#F59E0B' }}></span>
           World Cup 2026
         </span>
+        <div className="hidden sm:flex items-center gap-1.5 rounded-full border px-3 py-1"
+  style={{ borderColor: 'rgba(245,158,11,0.25)', background: 'rgba(245,158,11,0.08)' }}>
+  <span className="text-xs">⚡</span>
+  <span className="text-xs font-semibold" style={{ color: '#F59E0B' }}>Live Data</span>
+  <span className="text-xs" style={{ color: 'rgba(255,255,255,0.25)' }}>•</span>
+  <span className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.5)' }}>Powered by TxLine</span>
+</div>
         <WalletBadge />
       </div>
     </div>
