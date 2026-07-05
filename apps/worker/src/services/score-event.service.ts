@@ -3,12 +3,83 @@ import { getCommentary } from "../lib/groq";
 import { generateAndSaveInsights } from "./insights.service";
 import { logAgentEvent, AgentActionType } from "../lib/agentLog";
 
+async function processLineupData(raw: any, fixtureId: number) {
+  const lineups = raw.Lineups ?? raw.lineups;
+  if (!lineups || !Array.isArray(lineups)) return;
+
+  console.log("🔍 RAW LINEUPS PAYLOAD:", JSON.stringify(lineups, null, 2));
+
+  for (const teamEntry of lineups) {
+    const players = teamEntry.lineups ?? teamEntry.Lineups ?? teamEntry.players ?? [];
+    const teamSide =
+      teamEntry.participantId === 1 || teamEntry.ParticipantId === 1 || teamEntry.team === "home"
+        ? "home"
+        : "away";
+
+    for (const p of players) {
+      const playerId = String(
+        p.fixturePlayerId ?? p.FixturePlayerId ?? p.playerId ?? p.PlayerId ?? ""
+      );
+      const name =
+        p.player?.preferredName ?? p.Player?.PreferredName ?? p.preferredName ?? p.PreferredName;
+
+      if (!playerId || !name) continue;
+
+      const { error } = await supabase.from("player_lineups").upsert({
+        fixture_id: fixtureId,
+        player_id: playerId,
+        team: teamSide,
+        name,
+      }, { onConflict: "fixture_id,player_id" });
+
+      if (error) console.error("player_lineups upsert error:", error);
+    }
+  }
+}
+
+async function processPlayerStats(raw: any, fixtureId: number) {
+  const stats = raw.PlayerStats ?? raw.playerStats;
+  if (!stats) return;
+
+  const teams: Array<["home" | "away", any]> = [
+    ["home", stats.Participant1 ?? stats.participant1],
+    ["away", stats.Participant2 ?? stats.participant2],
+  ];
+
+  for (const [team, playerMap] of teams) {
+    if (!playerMap) continue;
+
+    for (const [playerId, s] of Object.entries(playerMap as Record<string, any>)) {
+      const { error } = await supabase.from("player_match_stats").upsert({
+        fixture_id: fixtureId,
+        player_id: playerId,
+        team,
+        goals: s.goals ?? 0,
+        yellow_cards: s.yellowCards ?? 0,
+        red_cards: s.redCards ?? 0,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "fixture_id,player_id" });
+
+      if (error) console.error("player_match_stats upsert error:", error);
+    }
+  }
+}
+
 export async function processScoreEvent(raw: any) {
   try {
+    const fixtureId = raw.fixtureId ?? raw.fixture_id ?? raw.FixtureId;
+
+    // Process Lineups/PlayerStats regardless of whether this event carries
+    // game-state info — these can arrive on their own dedicated events,
+    // separate from the Score/Clock/StatusId state-change events below.
+    if (fixtureId) {
+      processLineupData(raw, fixtureId).catch(err => console.error("lineup parse error:", err));
+      processPlayerStats(raw, fixtureId).catch(err => console.error("player stats parse error:", err));
+    }
+
     const hasGameState = raw.StatusId != null || raw.Clock != null;
     if (!hasGameState) return;
 
-    const fixtureId = raw.fixtureId ?? raw.fixture_id ?? raw.FixtureId;
     const gameState = raw.gameState ?? raw.game_state ?? raw.GameState ?? "";
     const statusId = raw.StatusId ?? raw.statusId;
     const clockRunning = raw.Clock?.Running ?? raw.clock?.running ?? false;
