@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { checkRateLimit, getClientIp } from '../../lib/rate-limit'
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req)
+    const limit = checkRateLimit(`debrief:${ip}`, 10)
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests — please slow down.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
     const body = await req.json()
     const { homeTeam, awayTeam, homeScore, awayScore, events } = body
 

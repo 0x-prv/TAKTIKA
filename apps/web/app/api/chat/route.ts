@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { checkRateLimit, getClientIp } from '../../lib/rate-limit'
 
 const TXLINE_BASE = 'https://txline.txodds.com'
 const TXLINE_TOKEN = process.env.TXLINE_API_TOKEN
@@ -77,6 +78,15 @@ function extractTeamName(message: string, fixtures: any[]): string | null {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req)
+  const limit = checkRateLimit(`chat:${ip}`, 15)
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests — please slow down.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+
   const { message, history = [] } = await req.json()
   const intent = detectIntent(message)
   console.log('🎯 Intent detected:', intent, '| Message:', message)

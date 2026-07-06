@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { checkRateLimit, getClientIp } from '../../lib/rate-limit'
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req)
+    const limit = checkRateLimit(`analysis:${ip}`, 10)
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests — please slow down.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
     const { homeTeam, awayTeam } = await req.json()
 
     const prompt = `You are TAKTIKA, an elite AI football tactician. Give a sharp, pundit-style pre-match analysis for ${homeTeam} vs ${awayTeam} in the 2026 FIFA World Cup.
