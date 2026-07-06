@@ -7,8 +7,6 @@ async function processLineupData(raw: any, fixtureId: number) {
   const lineups = raw.Lineups ?? raw.lineups;
   if (!lineups || !Array.isArray(lineups)) return;
 
-  console.log("🔍 RAW LINEUPS PAYLOAD:", JSON.stringify(lineups, null, 2));
-
   for (const teamEntry of lineups) {
     const players = teamEntry.lineups ?? teamEntry.Lineups ?? teamEntry.players ?? [];
     const teamSide =
