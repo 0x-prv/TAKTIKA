@@ -130,7 +130,7 @@ TxLINE enables TAKTIKA to deliver real-time football experiences during the Worl
                 +---------------+----------------+
                 |                                |
                 |                                |
-         Next.js Frontend                 OpenAI API
+         Next.js Frontend                     Groq API
                 |                                |
                 +---------------+----------------+
                                 |
@@ -257,7 +257,7 @@ This ensures AI responses are grounded in real-time football data rather than re
 
 ## AI
 
-- OpenAI
+- GroqAPI
 
 ## Data
 
