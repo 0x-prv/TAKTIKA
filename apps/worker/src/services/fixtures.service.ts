@@ -1,16 +1,9 @@
 import { supabase } from "../lib/supabase";
 import { TXLINE_BASE_URL, API_TOKEN, getJWT } from "../lib/txline-client";
-import { logAgentEvent } from "../lib/agentLog";
 
 export async function syncFixtures() {
   try {
     console.log('🔄 Syncing fixtures from TxLINE...')
-    logAgentEvent({
-      actionType: "fixtures_sync_start",
-      title: "Syncing fixtures from TxLINE",
-      detail: "Checking for new or updated World Cup fixtures.",
-      status: "info",
-    })
     const jwt = await getJWT()
 
     const res = await fetch(`${TXLINE_BASE_URL}/api/fixtures/snapshot`, {
@@ -105,21 +98,7 @@ export async function syncFixtures() {
     }
 
     console.log(`✅ Fixtures synced — ${newFixturesPayload.length} new, ${existingFixturesPayload.length} updated`)
-    logAgentEvent({
-      actionType: "fixtures_sync_complete",
-      title: `Fixtures synced: ${newFixturesPayload.length} new, ${existingFixturesPayload.length} updated`,
-      detail: newFixturesPayload.length > 0
-        ? `Added ${newFixturesPayload.length} new fixture(s) to the database.`
-        : "No new fixtures — existing schedule refreshed.",
-      status: "success",
-    })
   } catch (err) {
     console.error('❌ syncFixtures error:', err)
-    logAgentEvent({
-      actionType: "fixtures_sync_complete",
-      title: "Fixtures sync failed",
-      detail: err instanceof Error ? err.message : String(err),
-      status: "error",
-    })
   }
 }

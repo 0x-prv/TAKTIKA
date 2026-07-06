@@ -49,7 +49,7 @@ export default function AuthPage() {
           Connect your Solana wallet to vote on match predictions and chat with the AI assistant.
         </p>
         <p className="text-xs mb-10" style={{ color: 'rgba(255,255,255,0.25)' }}>
-          Browsing scores, insights, and the Agent Console is always free, no wallet needed.
+          Browsing scores and insights is always free, no wallet needed.
         </p>
 
         {/* Connect button */}

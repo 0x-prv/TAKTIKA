@@ -1,5 +1,4 @@
 import { TXLINE_BASE_URL, API_TOKEN, getJWT } from "./txline-client";
-import { logAgentEvent } from "./agentLog";
 
 export async function connectStream(endpoint: string, handler: (data: any) => void) {
   const url = `${TXLINE_BASE_URL}/api/${endpoint}/stream`;
@@ -24,12 +23,6 @@ export async function connectStream(endpoint: string, handler: (data: any) => vo
       }
 
       console.log(`✅ Connected to ${endpoint} stream`);
-      logAgentEvent({
-        actionType: "stream_connected",
-        title: `Connected to TxLINE ${endpoint} stream`,
-        detail: `Live ${endpoint} feed is now streaming. Agent will react to incoming events in real time.`,
-        status: "success",
-      });
       const reader = response.body!.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -58,21 +51,9 @@ export async function connectStream(endpoint: string, handler: (data: any) => vo
       }
     } catch (err) {
       console.error(`❌ ${endpoint} stream error:`, err);
-      logAgentEvent({
-        actionType: "stream_error",
-        title: `Lost connection to ${endpoint} stream`,
-        detail: err instanceof Error ? err.message : String(err),
-        status: "error",
-      });
     }
 
     console.log(`🔄 Reconnecting ${endpoint} in 5s...`);
-    logAgentEvent({
-      actionType: "stream_reconnecting",
-      title: `Reconnecting to ${endpoint} stream`,
-      detail: "Retrying in 5 seconds — agent stays resilient to transient network drops.",
-      status: "warning",
-    });
     setTimeout(() => connect(), 5000);
   };
 

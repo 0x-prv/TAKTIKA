@@ -6,7 +6,6 @@ import Hero from "./components/home/Hero";
 import StatsBar from "./components/home/StatsBar";
 import AIChat from './components/AIChat'
 import { getMatchPrediction } from './lib/predict'
-import AgentTeaser from './components/agent/AgentTeaser'
 export const revalidate = 0
 
 async function getMatches(): Promise<Match[]> {
@@ -63,7 +62,6 @@ const prediction = featuredMatch ? await getMatchPrediction(featuredMatch) : nul
       <div className="max-w-6xl mx-auto px-6 py-10 flex flex-col gap-10">
 
   <Hero match={featuredMatch} prediction={prediction} />
-  <AgentTeaser />
 <StatsBar
   total={matches.length}
   live={liveMatches.length}
