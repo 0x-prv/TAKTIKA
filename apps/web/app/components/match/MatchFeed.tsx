@@ -34,8 +34,8 @@ export default function MatchFeed({
   }, [matchId])
 
   const visibleEvents = events.filter(
-  (e) => !!e.ai_commentary || e.event_type !== 'odds_shift'
-)
+    (e) => !!e.ai_commentary || e.event_type !== 'odds_shift'
+  )
 
   return (
     <div>
@@ -45,39 +45,36 @@ export default function MatchFeed({
         </p>
         <span className="flex items-center gap-1.5 text-xs text-zinc-700">
           <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ background: '#F59E0B' }}></span>
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5" style={{ background: '#F59E0B' }}></span>
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 bg-amber-400"></span>
+            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-400"></span>
           </span>
           Agent monitoring
         </span>
       </div>
 
       {visibleEvents.length === 0 ? (
-        <div className="rounded-2xl py-16 text-center" style={{ border: '1px solid #1a1a1a', background: '#0d0d0d' }}>
+        <div className="rounded-3xl py-16 text-center border border-white/10 bg-white/[0.03]">
           <div className="text-3xl mb-3">🤖</div>
-          <p className="text-sm text-zinc-500 font-medium">No significant signals yet</p>
+          <p className="text-sm text-slate-400 font-medium">No significant signals yet</p>
           <p className="text-xs text-zinc-700 mt-1">Agent is scanning odds & match state in real-time</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
           {visibleEvents.map((event) => (
-            <div key={event.id} className="rounded-xl px-5 py-4" style={{
-              background: '#0d0d0d',
-              border: '1px solid #1a1a1a'
-            }}>
+            <div key={event.id} className="rounded-2xl px-5 py-4 border border-white/10 bg-white/[0.03]">
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-base">{getEventEmoji(event.event_type)}</span>
-                <span className="text-xs font-bold uppercase tracking-widest" style={{ color: '#F59E0B' }}>
+                <span className="text-xs font-bold uppercase tracking-widest text-amber-400">
                   {event.event_type.replace('_', ' ')}
                 </span>
                 <span className="text-xs text-zinc-700 ml-auto">
                   {new Date(event.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
-              <p className="text-sm text-zinc-200 leading-relaxed">{event.description}</p>
+              <p className="text-sm text-slate-200 leading-relaxed">{event.description}</p>
               {event.ai_commentary && (
-                <div className="mt-3 pl-3 py-2" style={{ borderLeft: '2px solid #F59E0B20', borderRadius: '0 4px 4px 0' }}>
-                  <p className="text-xs leading-relaxed" style={{ color: '#F59E0B99' }}>
+                <div className="mt-3 pl-3 py-2 border-l-2 border-amber-500/20 rounded-r">
+                  <p className="text-xs leading-relaxed text-amber-400/70">
                     🤖 {event.ai_commentary}
                   </p>
                 </div>

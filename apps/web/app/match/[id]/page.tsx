@@ -102,10 +102,8 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
       <div className="max-w-6xl mx-auto px-6 py-10">
 
         {/* ============ MATCH HEADER — FULL WIDTH ============ */}
-        <div className="rounded-2xl mb-8 overflow-hidden" style={{
-          background: 'linear-gradient(160deg, #111 0%, #0d0d0d 100%)',
-          border: '1px solid #1f1f1f'
-        }}>
+       <div className="rounded-3xl mb-8 overflow-hidden border border-white/10 bg-white/[0.03]">
+    
           <div className="px-6 pt-5 flex items-center justify-between">
             <span className="text-xs text-zinc-600 uppercase tracking-widest font-medium">
               Group Stage
