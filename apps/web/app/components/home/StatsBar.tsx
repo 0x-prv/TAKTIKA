@@ -18,12 +18,12 @@ export default function StatsBar({
       value: total,
       color: "text-white",
     },
-    {
-      icon: "🔴",
-      label: "Live",
-      value: live,
-      color: "text-red-400",
-    },
+ {
+  icon: "🟠",
+  label: "Live",
+  value: live,
+  color: "text-amber-400",
+},
     {
       icon: "⏰",
       label: "Upcoming",

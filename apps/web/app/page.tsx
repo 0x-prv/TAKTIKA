@@ -30,7 +30,7 @@ const prediction = featuredMatch ? await getMatchPrediction(featuredMatch) : nul
     <main className="min-h-screen text-white" style={{ background: '#0a0f1e' }}>
       {/* Header */}
       <div style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }} className="px-6 py-4">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
+        <div className="max-w-6xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-3">
            <img src="/taktika-mark-tile.svg" alt="TAKTIKA" className="w-9 h-9 rounded-xl" />
             <div>

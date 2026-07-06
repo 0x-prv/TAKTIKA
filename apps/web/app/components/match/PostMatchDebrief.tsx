@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { MatchEvent } from '../../lib/supabase'
+import Panel, { PanelEyebrow } from '../ui/Panel'
 
 type Debrief = {
   headline: string
@@ -48,65 +49,53 @@ export default function PostMatchDebrief({
   }, [])
 
   if (loading) return (
-    <div className="rounded-xl px-5 py-5 mb-6" style={{ background: '#0d0d0d', border: '1px solid #1a1a1a' }}>
+    <Panel className="mb-6">
       <div className="flex items-center gap-2">
         <div className="w-3 h-3 rounded-full border border-amber-500 border-t-transparent animate-spin"></div>
-        <p className="text-xs text-zinc-500">Generating match debrief...</p>
+        <p className="text-xs text-slate-500">Generating match debrief...</p>
       </div>
-    </div>
+    </Panel>
   )
 
   if (!debrief) return null
 
   return (
-    <div className="rounded-xl mb-6 overflow-hidden" style={{ border: '1px solid #1f1f1f' }}>
-      {/* Header */}
-      <div className="px-5 py-3" style={{ background: 'rgba(245,158,11,0.08)', borderBottom: '1px solid #1f1f1f' }}>
-        <span className="text-xs font-bold uppercase tracking-widest" style={{ color: '#F59E0B' }}>
-          🏁 Post-Match Debrief
-        </span>
+    <Panel className="mb-6">
+      <PanelEyebrow>🏁 Post-Match Debrief</PanelEyebrow>
+
+      <p className="text-base font-bold text-white leading-snug mt-3 mb-4">
+        {debrief.headline}
+      </p>
+
+      <div className="flex gap-3 mb-4">
+        {[
+          { label: homeTeam, rating: debrief.rating_home },
+          { label: awayTeam, rating: debrief.rating_away },
+        ].map((r) => (
+          <div key={r.label} className="flex-1 text-center rounded-2xl border border-white/10 bg-white/[0.04] py-3">
+            <p className="text-2xl font-black text-amber-400">{r.rating}</p>
+            <p className="text-xs text-slate-500 mt-1">{r.label}</p>
+          </div>
+        ))}
       </div>
 
-      <div className="px-5 py-4" style={{ background: '#0a0a0a' }}>
-        {/* Headline */}
-        <p className="text-base font-bold text-white leading-snug mb-4">
-          {debrief.headline}
+      <p className="text-sm text-slate-400 leading-relaxed mb-4 pb-4 border-b border-white/10">
+        {debrief.summary}
+      </p>
+
+      <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 mb-3">
+        <p className="text-xs font-bold uppercase tracking-widest mb-1 text-amber-400">
+          ⭐ Man of the Match
         </p>
-
-        {/* Ratings */}
-        <div className="flex gap-3 mb-4">
-          {[
-            { label: homeTeam, rating: debrief.rating_home },
-            { label: awayTeam, rating: debrief.rating_away },
-          ].map((r) => (
-            <div key={r.label} className="flex-1 text-center rounded-lg py-3" style={{ background: '#111', border: '1px solid #1a1a1a' }}>
-              <p className="text-2xl font-black" style={{ color: '#F59E0B' }}>{r.rating}</p>
-              <p className="text-xs text-zinc-600 mt-1">{r.label}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Summary */}
-        <p className="text-sm text-zinc-400 leading-relaxed mb-4 pb-4" style={{ borderBottom: '1px solid #1a1a1a' }}>
-          {debrief.summary}
-        </p>
-
-        {/* Man of the match */}
-        <div className="rounded-lg px-4 py-3 mb-3" style={{ background: '#111', border: '1px solid #1a1a1a' }}>
-          <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: '#F59E0B' }}>
-            ⭐ Man of the Match
-          </p>
-          <p className="text-sm text-zinc-300">{debrief.man_of_match}</p>
-        </div>
-
-        {/* Tactical verdict */}
-        <div className="rounded-lg px-4 py-3" style={{ background: '#111', border: '1px solid #1a1a1a' }}>
-          <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: 'rgba(255,255,255,0.3)' }}>
-            🎯 Tactical Verdict
-          </p>
-          <p className="text-sm text-zinc-400 leading-relaxed">{debrief.tactical_verdict}</p>
-        </div>
+        <p className="text-sm text-slate-300">{debrief.man_of_match}</p>
       </div>
-    </div>
+
+      <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+        <p className="text-xs font-bold uppercase tracking-widest mb-1 text-slate-500">
+          🎯 Tactical Verdict
+        </p>
+        <p className="text-sm text-slate-400 leading-relaxed">{debrief.tactical_verdict}</p>
+      </div>
+    </Panel>
   )
 }

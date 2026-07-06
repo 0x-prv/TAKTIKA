@@ -8,10 +8,10 @@ export default function NotFound() {
     >
       <div className="text-center max-w-md">
         <div
-          className="w-14 h-14 rounded-xl flex items-center justify-center text-xl font-black mx-auto mb-6"
+          className="w-14 h-14 rounded-xl mx-auto mb-6"
           style={{ background: 'linear-gradient(135deg, #F59E0B, #D97706)' }}
         >
-          T
+          <img src="/taktika-mark-tile.svg" alt="TAKTIKA" className="w-full h-full p-2" />
         </div>
         <p className="text-xs font-bold uppercase tracking-widest mb-2" style={{ color: '#F59E0B' }}>
           404

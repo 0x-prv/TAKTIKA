@@ -1,3 +1,5 @@
+import Panel, { PanelEyebrow, PanelTitle } from '../ui/Panel'
+
 interface MomentumCardProps {
   homeTeam: string
   awayTeam: string
@@ -16,75 +18,48 @@ export default function MomentumCard({
   const awayMomentum = momentum != null ? 100 - momentum : null
 
   return (
-    <section
-      className="rounded-2xl p-6 mb-6"
-      style={{
-        background: "#111827",
-        border: "1px solid rgba(255,255,255,.08)",
-      }}
-    >
+    <Panel className="mb-6">
       <div className="flex items-center justify-between mb-5">
-        <h2 className="text-xl font-bold">
-          ⚡ Live Momentum
-        </h2>
-
-        <span
-          className="text-xs uppercase tracking-widest"
-          style={{ color: "#F59E0B" }}
-        >
-          AI Powered
-        </span>
+        <PanelTitle>⚡ Live Momentum</PanelTitle>
+        <PanelEyebrow>AI Powered</PanelEyebrow>
       </div>
 
       {/* Home */}
       <div className="mb-6">
-        <div className="flex justify-between mb-2">
+        <div className="flex justify-between mb-2 text-white">
           <span>{homeTeam}</span>
-          <span className="font-bold" style={{ color: homeMomentum == null ? '#4b5563' : undefined }}>
+          <span className="font-bold" style={{ color: homeMomentum == null ? '#71717a' : undefined }}>
             {homeMomentum == null ? '—' : `${homeMomentum}%`}
           </span>
         </div>
-
-        <div className="h-3 rounded-full bg-zinc-800 overflow-hidden">
+        <div className="h-3 rounded-full bg-white/10 overflow-hidden">
           {homeMomentum != null && (
-            <div
-              className="h-full rounded-full transition-all duration-700"
-              style={{
-                width: `${homeMomentum}%`,
-                background: "#F59E0B",
-              }}
-            />
+            <div className="h-full rounded-full bg-amber-500 transition-all duration-700" style={{ width: `${homeMomentum}%` }} />
           )}
         </div>
       </div>
 
-      {/* Away */}
+      {/* Away — unified to amber/60 instead of blue, to match the single-accent
+          color language used everywhere else in the app for "the other side" */}
       <div>
-        <div className="flex justify-between mb-2">
+        <div className="flex justify-between mb-2 text-white">
           <span>{awayTeam}</span>
-          <span className="font-bold" style={{ color: awayMomentum == null ? '#4b5563' : undefined }}>
+          <span className="font-bold" style={{ color: awayMomentum == null ? '#71717a' : undefined }}>
             {awayMomentum == null ? '—' : `${awayMomentum}%`}
           </span>
         </div>
-
-        <div className="h-3 rounded-full bg-zinc-800 overflow-hidden">
+        <div className="h-3 rounded-full bg-white/10 overflow-hidden">
           {awayMomentum != null && (
-            <div
-              className="h-full rounded-full transition-all duration-700"
-              style={{
-                width: `${awayMomentum}%`,
-                background: "#3B82F6",
-              }}
-            />
+            <div className="h-full rounded-full bg-amber-500/50 transition-all duration-700" style={{ width: `${awayMomentum}%` }} />
           )}
         </div>
       </div>
 
-      <div className="mt-6 text-sm text-zinc-400 leading-7">
+      <p className="mt-6 text-sm text-slate-400 leading-7">
         {isCalculating
           ? "Waiting for AI analysis..."
           : "Momentum estimates are generated from live match events, attacking pressure, and game flow."}
-      </div>
-    </section>
+      </p>
+    </Panel>
   )
 }

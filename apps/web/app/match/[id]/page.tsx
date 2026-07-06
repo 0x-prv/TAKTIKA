@@ -99,7 +99,7 @@ export default async function MatchPage({ params }: { params: { id: string } }) 
     <main className="min-h-screen text-white" style={{ background: '#0a0f1e' }}>
       <Navbar />
 <LiveRefresher matchId={match.fixture_id} />
-      <div className="max-w-6xl mx-auto px-4 py-8">
+      <div className="max-w-6xl mx-auto px-6 py-10">
 
         {/* ============ MATCH HEADER — FULL WIDTH ============ */}
         <div className="rounded-2xl mb-8 overflow-hidden" style={{

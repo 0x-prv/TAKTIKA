@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Panel, { PanelEyebrow } from '../ui/Panel'
 
 type Analysis = {
   verdict: string
@@ -46,17 +47,15 @@ export default function AIAnalysis({
   }, [homeTeam, awayTeam])
 
   if (loading) return (
-    <div className="rounded-xl px-5 py-6 mb-6" style={{ background: '#0d0d0d', border: '1px solid #1a1a1a' }}>
+    <Panel className="mb-6">
       <div className="flex items-center gap-2 mb-4">
-        <span className="text-xs font-bold uppercase tracking-widest" style={{ color: '#F59E0B' }}>
-          🤖 AI Tactical Analysis
-        </span>
+        <PanelEyebrow>🤖 AI Tactical Analysis</PanelEyebrow>
       </div>
       <div className="flex items-center gap-3">
         <div className="w-4 h-4 rounded-full border-2 border-amber-500 border-t-transparent animate-spin"></div>
-        <p className="text-xs text-zinc-500">Generating tactical breakdown...</p>
+        <p className="text-xs text-slate-500">Generating tactical breakdown...</p>
       </div>
-    </div>
+    </Panel>
   )
 
   if (error || !analysis) return null
@@ -68,56 +67,47 @@ export default function AIAnalysis({
   }[analysis.confidence] || '#F59E0B'
 
   return (
-    <div className="rounded-xl mb-6 overflow-hidden" style={{ border: '1px solid #1f1f1f' }}>
-      {/* Header */}
-      <div className="px-5 py-3 flex items-center justify-between" style={{ background: 'rgba(245,158,11,0.08)', borderBottom: '1px solid #1f1f1f' }}>
-        <span className="text-xs font-bold uppercase tracking-widest" style={{ color: '#F59E0B' }}>
-          🤖 AI Tactical Analysis
-        </span>
+    <Panel className="mb-6">
+      <div className="flex items-center justify-between mb-4">
+        <PanelEyebrow>🤖 AI Tactical Analysis</PanelEyebrow>
         <div className="flex items-center gap-2">
-          <span className="text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>Confidence:</span>
+          <span className="text-xs text-slate-500">Confidence:</span>
           <span className="text-xs font-bold" style={{ color: confidenceColor }}>
             {analysis.confidence}
           </span>
         </div>
       </div>
 
-      <div className="px-5 py-4" style={{ background: '#0a0a0a' }}>
-        {/* Verdict */}
-        <p className="text-sm font-semibold text-white leading-relaxed mb-4 pb-4" style={{ borderBottom: '1px solid #1a1a1a' }}>
-          "{analysis.verdict}"
-        </p>
+      <p className="text-sm font-semibold text-white leading-relaxed mb-4 pb-4 border-b border-white/10">
+        "{analysis.verdict}"
+      </p>
 
-        {/* Teams breakdown */}
-        <div className="grid grid-cols-2 gap-3 mb-4">
-          <div className="rounded-lg p-3" style={{ background: '#111', border: '1px solid #1a1a1a' }}>
-            <p className="text-xs font-bold mb-2 uppercase tracking-widest" style={{ color: '#F59E0B' }}>
-              {homeTeam}
-            </p>
-            <p className="text-xs text-zinc-400 leading-relaxed">{analysis.home_strengths}</p>
-          </div>
-          <div className="rounded-lg p-3" style={{ background: '#111', border: '1px solid #1a1a1a' }}>
-            <p className="text-xs font-bold mb-2 uppercase tracking-widest" style={{ color: '#F59E0B' }}>
-              {awayTeam}
-            </p>
-            <p className="text-xs text-zinc-400 leading-relaxed">{analysis.away_strengths}</p>
-          </div>
-        </div>
-
-        {/* Key battle */}
-        <div className="rounded-lg p-3 mb-4" style={{ background: '#111', border: '1px solid #1a1a1a' }}>
-          <p className="text-xs font-bold mb-1 uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.3)' }}>
-            🔑 Key Battle
+      <div className="grid grid-cols-2 gap-3 mb-4">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+          <p className="text-xs font-bold mb-2 uppercase tracking-widest text-amber-400">
+            {homeTeam}
           </p>
-          <p className="text-xs text-zinc-400 leading-relaxed">{analysis.key_battle}</p>
+          <p className="text-xs text-slate-400 leading-relaxed">{analysis.home_strengths}</p>
         </div>
-
-        {/* Prediction */}
-        <div className="flex items-center justify-between rounded-lg px-4 py-3" style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.15)' }}>
-          <span className="text-xs text-zinc-500 uppercase tracking-widest">Prediction</span>
-          <span className="text-sm font-bold" style={{ color: '#F59E0B' }}>{analysis.prediction}</span>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+          <p className="text-xs font-bold mb-2 uppercase tracking-widest text-amber-400">
+            {awayTeam}
+          </p>
+          <p className="text-xs text-slate-400 leading-relaxed">{analysis.away_strengths}</p>
         </div>
       </div>
-    </div>
+
+      <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 mb-4">
+        <p className="text-xs font-bold mb-1 uppercase tracking-widest text-slate-500">
+          🔑 Key Battle
+        </p>
+        <p className="text-xs text-slate-400 leading-relaxed">{analysis.key_battle}</p>
+      </div>
+
+      <div className="flex items-center justify-between rounded-2xl border border-amber-500/15 bg-amber-500/[0.06] px-4 py-3">
+        <span className="text-xs text-slate-500 uppercase tracking-widest">Prediction</span>
+        <span className="text-sm font-bold text-amber-400">{analysis.prediction}</span>
+      </div>
+    </Panel>
   )
 }
