@@ -154,7 +154,7 @@ C
 --> D[Next.js Frontend]
 
 C
---> E[OpenAI]
+--> E[GroqAPI]
 
 E
 --> D
