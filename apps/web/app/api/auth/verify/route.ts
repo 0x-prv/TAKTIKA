@@ -6,8 +6,8 @@ import { createSessionToken, SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from
 
 // Server-side lang gagamitin ito — service role key, hindi kailanman i-eexpose sa client
 const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co',
+  process.env.SUPABASE_SERVICE_ROLE_KEY || 'demo-service-role-key'
 )
 
 const MAX_MESSAGE_AGE_MS = 5 * 60 * 1000 // 5 minutes — proteksyon laban sa replay attacks

@@ -1,6 +1,8 @@
 import { supabase } from "../lib/supabase";
 import { getCommentary } from "../lib/groq";
 import { generateAndSaveInsights } from "./insights.service";
+import { detectSignals } from "../sharpline/engine";
+import { insertOdds, insertSignal, loadDemoDb } from "../sharpline/store";
 
 export async function processOddsEvent(raw: any) {
   try {
@@ -58,6 +60,30 @@ export async function processOddsEvent(raw: any) {
       current_odds_away: oddsAway,
       updated_at: new Date().toISOString(),
     }).eq("fixture_id", fixtureId);
+
+    const sourceTimestamp = new Date().toISOString();
+    const oddsSnapshot = {
+      fixture_id: fixtureId,
+      market: "1X2",
+      home_odds: oddsHome,
+      draw_odds: oddsDraw,
+      away_odds: oddsAway,
+      source_timestamp: sourceTimestamp,
+    };
+    const db = await loadDemoDb();
+    const sharpLineSignals = await detectSignals({
+      fixture_id: fixtureId,
+      home_team: match.home_team,
+      away_team: match.away_team,
+      status: "inprogress",
+      minute: match.minute,
+      home_score: match.home_score ?? 0,
+      away_score: match.away_score ?? 0,
+      start_time: null,
+      updated_at: sourceTimestamp,
+    }, oddsSnapshot, { odds: db.odds_snapshots, scoreEvents: db.score_events, signals: db.market_signals });
+    await insertOdds(oddsSnapshot);
+    for (const signal of sharpLineSignals) await insertSignal(signal);
 
     // I-refresh ang momentum/win-probability gamit ang bagong odds,
     // hindi lang sa goals/kickoff — dati kasi dito nadadapa: nananatiling

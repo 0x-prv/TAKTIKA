@@ -6,8 +6,8 @@ const TXLINE_BASE = 'https://txline.txodds.com'
 const TXLINE_TOKEN = process.env.TXLINE_API_TOKEN
 
 const sb = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://example.supabase.co',
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'demo-anon-key'
 )
 
 type TxLineHeaders = Record<string, string>

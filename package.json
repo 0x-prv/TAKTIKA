@@ -1,5 +1,10 @@
 {
   "name": "taktika",
   "private": true,
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "scripts": {
+    "demo": "npm --prefix apps/worker run demo",
+    "worker": "npm --prefix apps/worker run start",
+    "web": "npm --prefix apps/web run dev"
+  }
 }

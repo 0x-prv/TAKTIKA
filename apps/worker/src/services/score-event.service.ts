@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { getCommentary } from "../lib/groq";
 import { generateAndSaveInsights } from "./insights.service";
+import { insertScoreEvent, resolveFinishedSignals } from "../sharpline/store";
 
 async function processLineupData(raw: any, fixtureId: number) {
   const lineups = raw.Lineups ?? raw.lineups;
@@ -191,6 +192,11 @@ export async function processScoreEvent(raw: any) {
       if (insertError.code !== "23505") {
         console.error("match_events insert error:", insertError);
       }
+    }
+
+    if (["goal", "yellow_card", "red_card", "fulltime"].includes(eventType)) {
+      await insertScoreEvent({ fixture_id: fixtureId, minute, home_score: homeScore, away_score: awayScore, event_type: eventType === "fulltime" ? "fulltime" : eventType as any, created_at: new Date().toISOString() });
+      if (eventType === "fulltime") await resolveFinishedSignals(fixtureId, homeScore > awayScore ? "home_win" : awayScore > homeScore ? "away_win" : "draw");
     }
 
     if (insertedEvent && (scoreChanged || ['goal', 'yellow_card', 'red_card', 'kickoff', 'halftime', 'fulltime'].includes(eventType))) {

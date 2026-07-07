@@ -1,381 +1,127 @@
-# 🧠 TAKTIKA
+# SharpLine
 
-> **AI Fan Intelligence for the World Cup powered by TxLINE Live Data.**
+**Autonomous Sports Market Intelligence** for the TxLINE Autonomous Agents track.
 
-TAKTIKA transforms real-time football data into actionable fan intelligence. Instead of only showing live scores, it explains what is happening on the pitch through AI-powered tactical analysis, consensus betting odds, live match intelligence, and community sentiment.
+SharpLine ingests TxLINE World Cup scores and consensus odds, normalizes events, detects sharp market movement with deterministic rules, explains each signal with Groq when available, persists the full audit trail to Supabase, and measures whether signals were correct over time.
 
-Built for the **TxLINE World Cup Hackathon**.
+SharpLine is **not a betting app** and does not place wagers. It is a production-style market intelligence agent for analysts, trading desks, data vendors, and hackathon judges who need to see autonomous reasoning from live sports market data.
 
----
-
-# 🚀 Features
-
-## ⚽ Live World Cup Matches
-
-- Real-time match scores
-- Live match status
-- Match timeline
-- Live fixture updates
-- Match events
-
----
-
-## 📊 Consensus Betting Odds
-
-- Real-time odds from TxLINE
-- Home / Draw / Away market
-- Live market movement
-
----
-
-## 🧠 AI Tactical Analysis
-
-Generate AI-powered football intelligence including:
-
-- Tactical overview
-- Team strengths
-- Key battles
-- Winning probability
-- Match confidence
-- Momentum analysis
-
----
-
-## 🤖 TAKTIKA AI Assistant
-
-Ask questions about any live match.
-
-Examples:
-
-- Which team has momentum?
-- Explain today's biggest upset.
-- Who is controlling possession?
-- Summarize the match.
-- Which team is more likely to score next?
-
----
-
-## 🗳 Fan Pulse
-
-Community prediction system.
-
-Fans can vote for:
-
-- Home Win
-- Draw
-- Away Win
-
-Results update live as more votes are submitted.
-
----
-
-## 👛 Phantom Wallet Authentication
-
-Users securely authenticate with Phantom Wallet before accessing interactive features such as Fan Pulse and AI Chat.
-
----
-
-# 💡 Why TAKTIKA?
-
-Most football applications answer one question:
-
-> **"What happened?"**
-
-TAKTIKA answers the questions fans actually ask:
-
-- Why did it happen?
-- Which team has momentum?
-- What do the odds suggest?
-- What tactical adjustments are happening?
-- What should fans expect next?
-
-Rather than displaying raw sports data, TAKTIKA converts live match information into understandable football intelligence.
-
----
-
-# ⚡ Powered by TxLINE
-
-TAKTIKA is powered by **TxLINE's real-time sports data infrastructure**.
-
-Live data includes:
-
-- Fixtures
-- Live scores
-- Match events
-- Consensus betting odds
-
-TxLINE enables TAKTIKA to deliver real-time football experiences during the World Cup.
-
----
-
-# 🏗 System Architecture
+## Architecture
 
 ```text
-                    +----------------------+
-                    |      TxLINE API      |
-                    | Live Scores & Odds   |
-                    +----------+-----------+
-                               |
-                               |
-                        Background Worker
-                               |
-         Fetch • Normalize • Synchronize Live Data
-                               |
-                               ▼
-                     +----------------------+
-                     |      Supabase        |
-                     | PostgreSQL Database  |
-                     +----------+-----------+
-                                |
-                +---------------+----------------+
-                |                                |
-                |                                |
-         Next.js Frontend                     Groq API
-                |                                |
-                +---------------+----------------+
-                                |
-                             End Users
+TxLINE scores + odds streams
+→ TypeScript worker
+→ deterministic signal engine
+→ Groq explanation layer (optional)
+→ Supabase tables
+→ Next.js SharpLine dashboard
+→ signal history + accuracy tracking
 ```
 
----
+## TxLINE ingestion
 
-# 🔄 Data Flow
+The worker connects to:
 
-```mermaid
-flowchart LR
+- `https://txline.txodds.com/api/scores/stream`
+- `https://txline.txodds.com/api/odds/stream`
 
-A[TxLINE Live API]
---> B[Worker]
+It also supports demo mode when live matches are unavailable for judging.
 
-B
---> C[(Supabase)]
+## Autonomous strategy rules
 
-C
---> D[Next.js Frontend]
+The AI never decides. These deterministic rules decide every signal:
 
-C
---> E[GroqAPI]
+- **ALERT**: odds move more than 12% in under 60 seconds with no score event.
+- **FADE**: a heavy move reverses within three minutes.
+- **FOLLOW**: odds move after a confirmed goal/card.
+- **WATCH**: movement is small or noisy.
+- Severe consensus shifts can become **FOLLOW** or **ALERT** based on magnitude and speed.
 
-E
---> D
+Each signal records signal type, fixture, match, market, previous/current odds, percent change, direction, severity, confidence, reason code, decision, timestamp, and explanation.
 
-D
---> F[Football Fans]
-```
+## Database schema
 
----
+SQL lives in `apps/worker/supabase/sharpline-schema.sql` and creates:
 
-# 🖥 Frontend (Web)
+- `matches`
+- `odds_snapshots`
+- `market_signals`
+- `signal_resolutions`
+- `agent_runs`
 
-The frontend is built using:
-
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-
-Responsibilities:
-
-- Render live World Cup fixtures
-- Display live scores
-- Show betting odds
-- Present AI tactical analysis
-- Fan Pulse voting
-- AI Chat
-- Wallet authentication
-- Responsive UI
-
-The frontend does **not** communicate directly with TxLINE. Instead, it retrieves synchronized data from Supabase for improved performance and scalability.
-
----
-
-# ⚙ Backend Worker
-
-The worker continuously synchronizes live football data.
-
-Responsibilities:
-
-- Poll TxLINE API
-- Fetch fixtures
-- Fetch live scores
-- Fetch betting odds
-- Fetch match events
-- Normalize incoming JSON
-- Store data in Supabase
-- Keep live information synchronized
-
-Separating the worker from the frontend allows the application to remain responsive while live data updates continuously in the background.
-
----
-
-# 🗄 Database
-
-Supabase serves as the application's central data layer.
-
-Stored data includes:
-
-- Fixtures
-- Teams
-- Live scores
-- Match events
-- Betting odds
-- AI insights
-- Fan Pulse votes
-- User profiles
-
-The frontend primarily reads data while the background worker continuously writes live updates.
-
----
-
-# 🤖 AI Pipeline
-
-When a user requests tactical analysis:
-
-1. Live match data is retrieved from Supabase.
-2. Relevant match context is prepared.
-3. OpenAI generates tactical insights.
-4. The response is displayed in the application.
-
-This ensures AI responses are grounded in real-time football data rather than relying solely on static knowledge.
-
----
-
-# 🛠 Tech Stack
-
-## Frontend
-
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-
-## Backend
-
-- Supabase
-- Edge Functions
-- Background Worker
-
-## AI
-
-- GroqAPI
-
-## Data
-
-- TxLINE Live API
-
-## Blockchain
-
-- Solana
-- Phantom Wallet
-
-## Deployment
-
-- Vercel
-
----
-
-# 📂 Project Structure
-
-```
-apps/
- ├── web/
- │    ├── app/
- │    ├── components/
- │    ├── hooks/
- │    ├── lib/
- │    └── services/
- │
- └── worker/
-      ├── jobs/
-      ├── sync/
-      └── api/
-```
-
----
-
-# 🚀 Local Development
-
-Clone the repository:
-
-```bash
-git clone https://github.com/0x-prv/taktika.git
-```
-
-Install dependencies:
+## Run locally
 
 ```bash
 npm install
+npm --prefix apps/worker install
+npm --prefix apps/web install
+cp .env.example .env
 ```
 
-Run the development server:
-
-```bash
-npm run dev
-```
-
-Run the background worker:
+Run the autonomous worker:
 
 ```bash
 npm run worker
 ```
 
----
+Run the dashboard:
 
-# 🔑 Environment Variables
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=
-
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-
-SUPABASE_SERVICE_ROLE_KEY=
-
-OPENAI_API_KEY=
-
-TXLINE_API_KEY=
+```bash
+npm run web
 ```
 
----
+Open `/sharpline` in the Next.js app.
 
-# 🌍 Deployment
+## Demo mode
 
-Frontend:
+Demo mode is explicit and simulated. It does not pretend to be live.
 
-- Vercel
+```bash
+npm run demo
+```
 
-Backend:
+The demo seeds realistic TxLINE-like odds and score events, triggers at least five signals, runs fallback/Groq explanations, stores local fallback data in `sharpline-demo-db.json`, resolves finished-match signals, and populates the dashboard.
 
-- Supabase Edge Functions
-- Background Worker
+## Environment variables
 
----
+See `.env.example`.
 
-# 📈 Future Roadmap
+Required for live mode:
 
-- AI Live Commentary
-- Tactical Heatmaps
-- Momentum Prediction
-- Personalized Fan Feed
-- Fantasy Football Integration
-- Push Notifications
-- Multi-language Support
+- `TXLINE_API_TOKEN`
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
----
+Optional:
 
-# 📸 Screenshots
+- `GROQ_API_KEY`
+- `GROQ_MODEL`
 
-## Dashboard Overview
+No OpenAI key is required or used by SharpLine.
 
-![Dashboard](image-1.png)
+## Production readiness
 
-*Real-time World Cup dashboard featuring live scores, AI tactical analysis, betting odds, fan sentiment, and match intelligence powered by TxLINE.*
+- Structured JSON logs
+- Deterministic TypeScript signal engine
+- Supabase schema checked into the repo
+- Graceful Groq fallback explanations
+- Local demo persistence when Supabase is absent
+- Clear live/demo separation
+- No hardcoded secrets
 
-# 👥 Team
+## Known limitations
 
-Built for the **TxLINE World Cup Hackathon**.
+- Exact TxLINE snapshot fallback endpoints may vary by competition setup; stream ingestion and demo fallback are implemented now.
+- Demo accuracy resolution is heuristic for judging; production resolution should compare each decision against closing odds and final match context.
+- This project keeps the existing TAKTIKA app and adds SharpLine at `/sharpline`.
 
----
+## Hackathon demo script
 
-# 📄 License
-
-MIT License
+1. Apply `apps/worker/supabase/sharpline-schema.sql` in Supabase.
+2. Set `.env` values from `.env.example`.
+3. Run `npm run demo` to guarantee signals during judging.
+4. Start the dashboard with `npm run web`.
+5. Visit `/sharpline`.
+6. Show the pipeline: simulated TxLINE event → signal engine → explanation → persistence → dashboard → accuracy metrics.
